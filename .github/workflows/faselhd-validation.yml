@@ -78,9 +78,9 @@ jobs:
               "language": "ar",
               "authors": ["elhaoy8474-png"],
               "tvTypes": ["Movie", "TvSeries", "Anime"],
-              "version": 9,
+              "version": 10,
               "internalName": "FaselHD",
-              "description": "FaselHD v9 - native requests only; no verification WebView",
+              "description": "FaselHD v10 - native requests on reference mirror; no verification WebView",
               "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FaselHD.cs3",
               "name": "FaselHD"
           })
