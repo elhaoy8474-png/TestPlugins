@@ -1,9 +1,9 @@
-version = 10
+version = 11
 
 cloudstream {
     language = "ar"
     authors = listOf("elhaoy8474-png")
-    description = "FaselHD v10 - native requests on reference mirror; no verification WebView"
+    description = "FaselHD v11 - visible user verification with URL-scoped session cookies"
     status = 3
     tvTypes = listOf("Movie", "TvSeries", "Anime")
     iconUrl = "https://static.faselhdcdn.com/wp-content/uploads/2022/06/logo-1.png"
