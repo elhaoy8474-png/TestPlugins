@@ -94,11 +94,11 @@ abstract class AsianSiteProvider : MainAPI() {
         val title = (doc.selectFirst("h1, .entry-title, .post-title")?.text()
             ?: doc.selectFirst("meta[property=og:title]")?.attr("content")
             ?: doc.title()).trim().substringBefore(" | ").ifBlank { return null }
-        val poster = doc.selectFirst("meta[property=og:image]")?.attr("content")
+        val poster: String? = doc.selectFirst("meta[property=og:image]")?.attr("content")
             ?: doc.selectFirst("article img, .poster img, .thumb img")?.let {
                 it.attr("src").ifBlank { it.attr("data-src") }
             }
-        val plot = doc.selectFirst("meta[name=description]")?.attr("content")
+        val plot: String? = doc.selectFirst("meta[name=description]")?.attr("content")
             ?: doc.selectFirst(".description, .story, .entry-content p")?.text()
         val episodeAnchors = doc.select(
             "a[href*=/episode], a[href*=/episodes/], a[href*=/watch/], .episodes a, .episode-list a, .SeasonsEpisodesMain a"
