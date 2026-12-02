@@ -20,9 +20,9 @@ abstract class AsianSiteProvider : MainAPI() {
     override var lang = "ar"
     override val hasMainPage = true
     override val supportedTypes = setOf(TvType.TvSeries, TvType.Movie, TvType.Anime, TvType.AsianDrama)
-    override val mainPage: List<HomePageList> = homeSections.map { (path, title) ->
-        HomePageList(title, listOf())
-    }
+    override val mainPage get() = mainPageOf(
+        *homeSections.map { (path, title) -> "$mainUrl$path" to title }.toTypedArray()
+    )
 
     private fun absolute(element: Element?, attribute: String = "href"): String? {
         if (element == null) return null
