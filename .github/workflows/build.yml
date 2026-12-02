@@ -16,6 +16,7 @@ on:
       - dramabox-diagnostic-v4
       - feature/faselhd-provider
       - feature/asian-sources-full-provider
+      - test/four-independent-providers
     paths-ignore:
       - '*.md'
 
