@@ -157,10 +157,31 @@ jobs:
       - name: Publish builds
         working-directory: builds
         run: |
+          set -e
           git config user.email "actions@github.com"
           git config user.name "GitHub Actions"
           git add -A
-          if ! git diff --cached --quiet; then
-            git commit -m "Build $GITHUB_SHA"
-            git push origin builds
+          if git diff --cached --quiet; then
+            echo "No generated changes to publish."
+            exit 0
           fi
+
+          git commit -m "Build $GITHUB_SHA"
+
+          # The builds branch can be updated by a repository-index pin or
+          # another completed workflow while this build is running. Rebase
+          # onto the newest branch before pushing, and retry transient races.
+          for attempt in 1 2 3 4 5; do
+            git fetch origin builds
+            git rebase origin/builds
+            if git push origin HEAD:builds; then
+              echo "Published build on attempt $attempt."
+              exit 0
+            fi
+            echo "Push race on attempt $attempt; refreshing builds branch."
+            git rebase --abort || true
+            sleep $((attempt * 2))
+          done
+
+          echo "Unable to publish after 5 attempts."
+          exit 1
