@@ -81,7 +81,7 @@ jobs:
           retention-days: 30
 
       - name: Publish builds
-        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref != 'refs/heads/test/four-independent-providers'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         working-directory: builds
         run: |
           set -e
