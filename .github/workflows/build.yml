@@ -6,12 +6,16 @@ concurrency:
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - master
   push:
     branches:
       - master
       - main
       - dramabox-diagnostic-v4
       - feature/faselhd-provider
+      - feature/asian-sources-full-provider
     paths-ignore:
       - '*.md'
 
@@ -144,6 +148,16 @@ jobs:
           zip -qr AhwakTV-Source.zip AhwakTV-Source
           cp "$GITHUB_WORKSPACE/artifacts/AhwakTV-Source.zip" "$GITHUB_WORKSPACE/builds/AhwakTV-Source.zip"
 
+      - name: Upload AsianSources plugin and generated index
+        uses: actions/upload-artifact@v4
+        with:
+          name: AsianSources-Package-${{ github.run_number }}
+          path: |
+            builds/AsianSources.cs3
+            builds/plugins.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload AhwakTV source and plugin
         uses: actions/upload-artifact@v4
         with:
@@ -155,6 +169,7 @@ jobs:
           retention-days: 30
 
       - name: Publish builds
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         working-directory: builds
         run: |
           set -e
