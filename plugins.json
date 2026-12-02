@@ -41,6 +41,28 @@
         "name": "AlooyTV"
     },
     {
+        "fileHash": "sha256-d70865c9dc905e215d9f2b4fff1dcaf89fce86913fd4f953bf01030b16ef1975",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
+        "fileSize": 17373,
+        "status": 1,
+        "language": "ar",
+        "authors": [
+            "elhaoy8474-png"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "AsianDrama",
+            "Anime"
+        ],
+        "version": 1,
+        "internalName": "AsianSources",
+        "description": "Asia2TV, FiveTV, CimaLight Asian and AsiaShow providers",
+        "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/AsianSources.cs3",
+        "name": "AsianSources"
+    },
+    {
         "iconUrl": "https://w.cimacub.com/wp-content/uploads/2026/08/cropped-cimaclub-150x150.webp",
         "fileHash": "sha256-92f583a5ca55ad576554054ed020acaa415d85de7376f56ba3eaf5a3f8852a7b",
         "apiVersion": 1,
