@@ -19,10 +19,8 @@ import kotlin.coroutines.suspendCoroutine
 import kotlin.coroutines.resume
 
 /**
- * Opens a visible WebView only after the normal HTTP request was challenged.
- * The user completes the site check manually; no synthetic clicks or challenge
- * automation are performed. The resulting page and URL-scoped cookies are then
- * returned to the provider.
+ * Shows a compact, user-controlled verification window.
+ * The user completes any site check manually; no challenge automation is used.
  */
 internal object FaselHDWebViewVerification {
     @Volatile
@@ -44,24 +42,30 @@ internal object FaselHDWebViewVerification {
             val title = TextView(activity).apply {
                 text = "التحقق من FaselHD"
                 textSize = 18f
-                setPadding(dp(16), dp(14), dp(16), dp(4))
+                setPadding(dp(16), dp(12), dp(16), dp(4))
             }
             val status = TextView(activity).apply {
-                text = "أكمل التحقق داخل الصفحة. بعد ظهور الموقع ومحتواه اضغط «متابعة»."
+                text = "أكمل التحقق داخل النافذة، ثم اضغط متابعة."
                 textSize = 13f
-                setPadding(dp(16), dp(4), dp(16), dp(10))
+                setPadding(dp(16), dp(2), dp(16), dp(8))
             }
-            val button = Button(activity).apply {
-                text = "متابعة بعد التحقق"
+            val continueButton = Button(activity).apply {
+                text = "متابعة"
                 isEnabled = false
+            }
+            val cancelButton = Button(activity).apply {
+                text = "إلغاء"
+                isEnabled = true
             }
             val webView = WebView(activity)
             var completed = false
             var complete: ((String?) -> Unit)? = null
             val handler = Handler(Looper.getMainLooper())
             val timeout = Runnable {
-                status.text = "انتهت مهلة التحقق. افتح المصدر وحاول مرة أخرى."
-                complete?.invoke(null)
+                if (!completed) {
+                    status.text = "انتهت مهلة الانتظار. يمكنك إعادة المحاولة أو إلغاء التحقق."
+                    continueButton.isEnabled = true
+                }
             }
 
             complete = { html ->
@@ -79,27 +83,31 @@ internal object FaselHDWebViewVerification {
                 }
             }
 
+            val actions = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(8), dp(2), dp(8), dp(8))
+                addView(cancelButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                    setMargins(dp(4), 0, dp(4), 0)
+                })
+                addView(continueButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                    setMargins(dp(4), 0, dp(4), 0)
+                })
+            }
+
             val content = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(title, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ))
                 addView(status, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ))
                 addView(webView, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    0,
-                    1f
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
                 ))
-                addView(button, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    setMargins(dp(12), dp(6), dp(12), dp(12))
-                })
+                addView(actions, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
             }
 
             val cookieManager = CookieManager.getInstance()
@@ -116,22 +124,20 @@ internal object FaselHDWebViewVerification {
             webView.webChromeClient = WebChromeClient()
             webView.webViewClient = object : WebViewClient() {
                 override fun onPageStarted(
-                    view: WebView?,
-                    pageUrl: String?,
-                    favicon: android.graphics.Bitmap?
+                    view: WebView?, pageUrl: String?, favicon: android.graphics.Bitmap?
                 ) {
                     status.text = "جارٍ تحميل صفحة التحقق..."
-                    button.isEnabled = false
+                    continueButton.isEnabled = false
                 }
 
                 override fun onPageFinished(view: WebView?, pageUrl: String?) {
-                    status.text = "أكمل أي تحقق ظاهر في الصفحة، ثم اضغط «متابعة بعد التحقق»."
-                    button.isEnabled = true
+                    status.text = "أكمل التحقق إن ظهر، ثم اضغط متابعة. يمكنك الإلغاء في أي وقت."
+                    continueButton.isEnabled = true
                 }
             }
 
-            button.setOnClickListener {
-                button.isEnabled = false
+            continueButton.setOnClickListener {
+                continueButton.isEnabled = false
                 status.text = "جارٍ فحص نتيجة التحقق..."
                 webView.evaluateJavascript("document.documentElement.outerHTML") { encoded ->
                     val html = runCatching {
@@ -140,12 +146,12 @@ internal object FaselHDWebViewVerification {
 
                     when {
                         html.isNullOrBlank() -> {
-                            status.text = "تعذر قراءة الصفحة. أعد تحميلها وحاول مرة أخرى."
-                            button.isEnabled = true
+                            status.text = "تعذر قراءة الصفحة. انتظر تحميلها أو أعد المحاولة."
+                            continueButton.isEnabled = true
                         }
                         FaselHDParser.isChallengePage(html) -> {
-                            status.text = "الموقع ما زال يطلب التحقق. أكمله داخل الصفحة ثم حاول مجددًا."
-                            button.isEnabled = true
+                            status.text = "التحقق لم يكتمل بعد. أكمله داخل الصفحة ثم اضغط متابعة مجددًا."
+                            continueButton.isEnabled = true
                         }
                         else -> {
                             verifiedUserAgent = webView.settings.userAgentString
@@ -154,24 +160,23 @@ internal object FaselHDWebViewVerification {
                     }
                 }
             }
+            cancelButton.setOnClickListener { complete?.invoke(null) }
 
             dialog.setContentView(content)
             dialog.setCancelable(true)
             dialog.setCanceledOnTouchOutside(false)
             dialog.setOnCancelListener { complete?.invoke(null) }
             dialog.show()
-            dialog.window?.setLayout(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT
-            )
+            val width = (activity.resources.displayMetrics.widthPixels * 0.92f).toInt()
+            val height = (activity.resources.displayMetrics.heightPixels * 0.76f).toInt()
+            dialog.window?.setLayout(width, height)
+            dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             handler.postDelayed(timeout, 240_000L)
             webView.loadUrl(url)
         }
     }
 
     private fun currentActivity(): Activity? = runCatching {
-        // KodaStream exposes the resumed activity through CommonActivity.
-        // Reflection keeps this extension independent of the host app module at compile time.
         val commonActivity = Class.forName("com.lagradost.cloudstream3.CommonActivity")
         val instance = commonActivity.getField("INSTANCE").get(null)
         commonActivity.getMethod("getActivity").invoke(instance) as? Activity
