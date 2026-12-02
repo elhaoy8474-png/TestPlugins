@@ -1,5 +1,6 @@
 package com.faselhd
 
+import android.webkit.CookieManager
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
 import org.jsoup.Jsoup
@@ -11,7 +12,7 @@ class FaselHD : MainAPI() {
     override var name = "FaselHD"
     override var lang = "ar"
     override val hasMainPage = true
-    override val usesWebView = false
+    override val usesWebView = true
     override val hasQuickSearch = true
     override val hasDownloadSupport = false
     override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries, TvType.Anime)
@@ -32,24 +33,33 @@ class FaselHD : MainAPI() {
         "Sec-Fetch-Site" to "same-origin"
     )
 
+    private fun requestHeaders(url: String, extraHeaders: Map<String, String> = emptyMap()): Map<String, String> {
+        val headers = webHeaders.toMutableMap(); headers.putAll(extraHeaders)
+        headers["User-Agent"] = FaselHDWebViewVerification.verifiedUserAgent ?: headers["User-Agent"] ?: desktopUa
+        val cookies = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
+        if (!cookies.isNullOrBlank()) headers["Cookie"] = cookies
+        return headers
+    }
+    private fun isMediaRequest(url: String): Boolean {
+        val path = runCatching { URI(url).path.orEmpty().lowercase() }.getOrDefault(url.lowercase())
+        return listOf(".m3u8", ".mp4", ".vtt", ".srt", ".mpd").any { path.endsWith(it) }
+    }
     private suspend fun fetchText(
         url: String,
-        extraHeaders: Map<String, String> = emptyMap()
+        extraHeaders: Map<String, String> = emptyMap(),
+        allowUserVerification: Boolean = true
     ): String {
         val host = runCatching { URI(url).host.orEmpty() }.getOrDefault("unknown")
         val response = try {
-            app.get(url, headers = webHeaders + extraHeaders, allowRedirects = true)
+            app.get(url, headers = requestHeaders(url, extraHeaders), allowRedirects = true)
         } catch (error: Exception) {
-            val detail = error.message.orEmpty()
-            val looksBlocked = detail.contains("403") || detail.contains("503") ||
-                detail.contains("Cloudflare", ignoreCase = true)
-            if (looksBlocked) {
-                throw IllegalStateException(
-                    "FaselHD denied the direct app request ($host). The provider does not open a verification window.",
-                    error
-                )
-            }
-            throw error
+            val detail = (error.message.orEmpty() + " " + error.cause?.message.orEmpty()).lowercase()
+            val blocked = listOf("403", "503", "forbidden", "cloudflare", "challenge").any { detail.contains(it) }
+            if (!blocked || !allowUserVerification) throw error
+            val verifiedHtml = FaselHDWebViewVerification.open(url)
+                ?: throw IllegalStateException("FaselHD requires a visible security check. Complete it and retry.", error)
+            if (FaselHDParser.isChallengePage(verifiedHtml)) throw IllegalStateException("FaselHD security verification was not completed.")
+            return verifiedHtml
         }
 
         val html = response.text
@@ -63,9 +73,11 @@ class FaselHD : MainAPI() {
         )
 
         if (challenge) {
-            throw IllegalStateException(
-                "FaselHD returned a Cloudflare security challenge to the native provider request."
-            )
+            if (!allowUserVerification) throw IllegalStateException("FaselHD returned a protected response for a media request.")
+            val verifiedHtml = FaselHDWebViewVerification.open(url)
+                ?: throw IllegalStateException("FaselHD security check was canceled or unavailable.")
+            if (FaselHDParser.isChallengePage(verifiedHtml)) throw IllegalStateException("FaselHD security verification is still active.")
+            return verifiedHtml
         }
         if (response.code !in 200..299) {
             throw IllegalStateException("FaselHD returned HTTP " + response.code + " from " + host)
@@ -148,7 +160,7 @@ class FaselHD : MainAPI() {
             val ajaxUrl = "$mainUrl/wp-admin/admin-ajax.php"
             val ajaxResponse = app.post(
                 ajaxUrl,
-                headers = webHeaders + mapOf("Referer" to url),
+                headers = requestHeaders(ajaxUrl, mapOf("Referer" to url)),
                 data = mapOf("action" to "dtc_live", "trsearch" to query)
             )
             val ajaxHtml = ajaxResponse.text
@@ -267,7 +279,7 @@ class FaselHD : MainAPI() {
     ): Boolean {
         val playback = FaselHDPlayback(
             mainUrl, name, desktopUa, webHeaders,
-            fetch = { url, headers -> fetchText(url, headers) },
+            fetch = { url, headers -> fetchText(url, headers, allowUserVerification = !isMediaRequest(url)) },
             externalLoad = { url, referer, subtitles, links ->
                 loadExtractor(url, referer, subtitles, links)
             }
