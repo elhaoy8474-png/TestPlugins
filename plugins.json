@@ -41,10 +41,10 @@
         "name": "AlooyTV"
     },
     {
-        "fileHash": "sha256-d70865c9dc905e215d9f2b4fff1dcaf89fce86913fd4f953bf01030b16ef1975",
+        "fileHash": "sha256-0f2a71d56739538d21f3e8848c3626ff2d623fa3a3eaf80bd2425e0f1b7ffc27",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-        "fileSize": 17373,
+        "fileSize": 23331,
         "status": 1,
         "language": "ar",
         "authors": [
@@ -56,9 +56,9 @@
             "AsianDrama",
             "Anime"
         ],
-        "version": 1,
+        "version": 2,
         "internalName": "AsianSources",
-        "description": "Asia2TV, FiveTV, CimaLight Asian and AsiaShow providers",
+        "description": "Site-specific Asian series and movie catalogue parsers for Asia2TV, FiveTV, CimaLight and AsiaShow",
         "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/AsianSources.cs3",
         "name": "AsianSources"
     },
