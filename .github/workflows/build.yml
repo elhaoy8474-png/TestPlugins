@@ -1,5 +1,6 @@
 name: Build
 
+# Build and publish generated plugin artifacts only from push/manual runs.
 concurrency:
   group: build-v2
   cancel-in-progress: true
