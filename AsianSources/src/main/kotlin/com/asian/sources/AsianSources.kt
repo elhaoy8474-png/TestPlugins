@@ -35,14 +35,14 @@ abstract class AsianSiteProvider : MainAPI() {
     private fun Element.toResult(forceType: TvType? = null): SearchResponse? {
         val anchor = when {
             tagName() == "a" -> this
-            else -> selectFirst("a[href]:not([href='#'])")
+            else -> select("a[href]:not([href='#'])").firstOrNull()
         } ?: return null
         val href = absolute(anchor) ?: return null
         if (!href.startsWith("http") || href.contains("javascript:", true)) return null
-        val title = (selectFirst("h2, h3, .title, .entry-title, .post-title")?.text()
+        val title = (select("h2, h3, .title, .entry-title, .post-title").firstOrNull()?.text()
             ?: anchor.attr("title").ifBlank { anchor.text() }).trim()
         if (title.isBlank() || title.length < 2) return null
-        val image = selectFirst("img")
+        val image = select("img").firstOrNull()
         val poster = absolute(image, "src")
         val isEpisode = href.contains("/episode", true) || href.contains("/watch", true) ||
             title.contains("الحلقة") || title.contains("episode", true)
@@ -91,15 +91,15 @@ abstract class AsianSiteProvider : MainAPI() {
         val response = app.get(url)
         if (response.code !in 200..299) return null
         val doc = response.document
-        val title = (doc.selectFirst("h1, .entry-title, .post-title")?.text()
-            ?: doc.selectFirst("meta[property=og:title]")?.attr("content")
+        val title = (doc.select("h1, .entry-title, .post-title").firstOrNull()?.text()
+            ?: doc.select("meta[property=og:title]").firstOrNull()?.attr("content")
             ?: doc.title()).trim().substringBefore(" | ").ifBlank { return null }
-        val poster: String? = doc.selectFirst("meta[property=og:image]")?.attr("content")
-            ?: doc.selectFirst("article img, .poster img, .thumb img")?.let {
+        val poster: String? = doc.select("meta[property=og:image]").firstOrNull()?.attr("content")
+            ?: doc.select("article img, .poster img, .thumb img").firstOrNull()?.let {
                 it.attr("src").ifBlank { it.attr("data-src") }
             }
-        val plot: String? = doc.selectFirst("meta[name=description]")?.attr("content")
-            ?: doc.selectFirst(".description, .story, .entry-content p")?.text()
+        val plot: String? = doc.select("meta[name=description]").firstOrNull()?.attr("content")
+            ?: doc.select(".description, .story, .entry-content p").firstOrNull()?.text()
         val episodeAnchors = doc.select(
             "a[href*=/episode], a[href*=/episodes/], a[href*=/watch/], .episodes a, .episode-list a, .SeasonsEpisodesMain a"
         )
