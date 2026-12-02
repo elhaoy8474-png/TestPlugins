@@ -1,280 +1,94 @@
 [
-  {
-    "iconUrl": "https://aahwaktv.beer/favicons/android-icon-192x192.png",
-    "fileHash": "sha256-5c7d686f844fe733bfb03b89813d967a6400eba55f356807310072add437219f",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-    "fileSize": 20992,
-    "status": 1,
-    "language": "ar",
-    "authors": [
-      "elhaoy8474-png"
-    ],
-    "tvTypes": [
-      "Movie",
-      "TvSeries"
-    ],
-    "version": 1,
-    "internalName": "AhwakTV",
-    "description": "أهواك تي في - أفلام ومسلسلات عربية",
-    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/AhwakTV.cs3",
-    "name": "AhwakTV"
-  },
-  {
-    "fileHash": "sha256-4614fbe6a5295d9af8b03a6326e57ebac8b1dbc4e18e9357e610983ea81ec214",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-    "fileSize": 25575,
-    "status": 3,
-    "language": "ar",
-    "authors": [
-      "elhaoy8474-png"
-    ],
-    "tvTypes": [
-      "Movie",
-      "TvSeries"
-    ],
-    "version": 2,
-    "internalName": "AlooyTV",
-    "description": "AlooYTV - مسلسلات وأفلام عربية وخليجية وتركية",
-    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/AlooyTV.cs3",
-    "name": "AlooyTV"
-  },
-  {
-    "iconUrl": "https://w.cimacub.com/wp-content/uploads/2026/08/cropped-cimaclub-150x150.webp",
-    "fileHash": "sha256-92f583a5ca55ad576554054ed020acaa415d85de7376f56ba3eaf5a3f8852a7b",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-    "fileSize": 21942,
-    "status": 1,
-    "language": "ar",
-    "authors": [
-      "elhaoy8474-png"
-    ],
-    "tvTypes": [
-      "Movie",
-      "TvSeries"
-    ],
-    "version": 4,
-    "internalName": "CimaClub",
-    "description": "CimaClub - أفلام ومسلسلات وأنمي مترجم ومدبلج",
-    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/CimaClub.cs3",
-    "name": "CimaClub"
-  },
-  {
-    "iconUrl": "https://static.faselhdcdn.com/wp-content/uploads/2022/06/logo-1.png",
-    "fileHash": "sha256-312c89941f69720880f9849256558cdf245a20605706d306cc93ce0314367c15",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-    "fileSize": 48967,
-    "status": 3,
-    "language": "ar",
-    "authors": [
-      "elhaoy8474-png"
-    ],
-    "tvTypes": [
-      "Movie",
-      "TvSeries",
-      "Anime"
-    ],
-    "version": 12,
-    "internalName": "FaselHD",
-    "description": "FaselHD v12 - compact verification dialog with cancel control",
-    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FaselHD.cs3",
-    "name": "FaselHD"
-  },
-  {
-    "iconUrl": "https://fullmatchshows.com/wp-content/uploads/2024/04/LOGOSASO.png",
-    "fileHash": "sha256-f0691a6f1a229ae4cd8270d61913831d0cf6cb6bf77d2e31742fa588d1b43a4b",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-    "fileSize": 16687,
-    "status": 1,
-    "language": "en",
-    "authors": [
-      "elhaoy8474-png"
-    ],
-    "tvTypes": [
-      "Movie",
-      "Others"
-    ],
-    "version": 1,
-    "internalName": "FullMatchShows",
-    "description": "FullMatchShows - Football full match replays and highlights",
-    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FullMatchShows.cs3",
-    "name": "FullMatchShows"
-  },
-  {
-    "iconUrl": "https://a.qfilm.tv/favicons/android-icon-192x192.png",
-    "fileHash": "sha256-338d75e418004aea498cef2a8d68971115e6202179e01bf6ee3ebcff3e5c6073",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-    "fileSize": 15206,
-    "status": 3,
-    "language": "ar",
-    "authors": [
-      "elhaoy8474-png"
-    ],
-    "tvTypes": [
-      "Movie"
-    ],
-    "version": 2,
-    "internalName": "QFilm",
-    "description": "QFilm - أفلام عربية وآسيوية",
-    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/QFilm.cs3",
-    "name": "QFilm"
-  },
-  {
-    "iconUrl": "https://www.viu.com/favicon.ico",
-    "fileHash": "sha256-baa1636c976ce4f32c1ad6d151901ca1c36462e00df5be02ae574365b8025dda",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-    "fileSize": 27386,
-    "status": 1,
-    "language": "ar",
-    "authors": [
-      "elhaoy8474-png"
-    ],
-    "tvTypes": [
-      "Movie",
-      "TvSeries"
-    ],
-    "version": 12,
-    "internalName": "Viu",
-    "description": "Viu - مسلسلات وأفلام آسيوية وعربية من المصدر الرسمي",
-    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/Viu.cs3",
-    "name": "Viu"
-  },
-  {
-    "iconUrl": "https://wetv.vip/favicon.ico",
-    "fileHash": "sha256-e1df8da37067873b83e0a2f83c79f8c2ec5bafa36a73272b83c1f01508cc8a26",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-    "fileSize": 23305,
-    "status": 1,
-    "language": "ar",
-    "authors": [
-      "elhaoy8474-png"
-    ],
-    "tvTypes": [
-      "TvSeries"
-    ],
-    "version": 1,
-    "internalName": "WeTV",
-    "description": "WeTV - دراما آسيوية بحلقات مجانية وترجمة عربية عند توفرها",
-    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/WeTV.cs3",
-    "name": "WeTV"
-  },
-  {
-    "iconUrl": "https://www.youtube.com/s/desktop/95c3254f/img/favicon_144x144.png",
-    "fileHash": "sha256-151ae003b01991a8503fd3bcdafc226936e6c8567687972abf334f4a56563e1b",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-    "fileSize": 26048,
-    "status": 1,
-    "language": "en",
-    "authors": [
-      "elhaoy8474-png"
-    ],
-    "tvTypes": [
-      "Movie"
-    ],
-    "version": 3,
-    "internalName": "YouTube",
-    "description": "YouTube search and public video playback with available captions",
-    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/YouTube.cs3",
-    "name": "YouTube"
-  },
-  {
-    "iconUrl": "https://www.asia2tv.com/favicon.ico",
-    "fileHash": "sha256-675ab127c0fab673691cde914f77766390aeb23bb985d0d2f058581a927b08aa",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-    "fileSize": 23309,
-    "status": 1,
-    "language": "ar",
-    "authors": [
-      "elhaoy8474-png"
-    ],
-    "tvTypes": [
-      "TvSeries",
-      "Movie",
-      "AsianDrama",
-      "Anime"
-    ],
-    "version": 1,
-    "internalName": "Asia2TV",
-    "description": "Asia2TV - المسلسلات والأفلام والبرامج الآسيوية",
-    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/Asia2TV.cs3",
-    "name": "Asia2TV"
-  },
-  {
-    "iconUrl": "https://asiashow.net/favicon.ico",
-    "fileHash": "sha256-38b3df9e886d1982289ee48c98863c50833b225ebe695bc02dfc502cb379ea61",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-    "fileSize": 23322,
-    "status": 1,
-    "language": "ar",
-    "authors": [
-      "elhaoy8474-png"
-    ],
-    "tvTypes": [
-      "TvSeries",
-      "Movie",
-      "Anime",
-      "AsianDrama"
-    ],
-    "version": 1,
-    "internalName": "AsiaShow",
-    "description": "AsiaShow - المسلسلات والأفلام والبرامج الآسيوية",
-    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/AsiaShow.cs3",
-    "name": "AsiaShow"
-  },
-  {
-    "iconUrl": "https://e.cimalight.co/favicon.ico",
-    "fileHash": "sha256-34825fc831553c6b8d9fa54edeed9e1696bd911fd5d49ba920f3be1604c296c0",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-    "fileSize": 23314,
-    "status": 1,
-    "language": "ar",
-    "authors": [
-      "elhaoy8474-png"
-    ],
-    "tvTypes": [
-      "TvSeries",
-      "Movie",
-      "Anime",
-      "AsianDrama"
-    ],
-    "version": 1,
-    "internalName": "CimaLight",
-    "description": "CimaLight - أفلام ومسلسلات وبرامج",
-    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/CimaLight.cs3",
-    "name": "CimaLight"
-  },
-  {
-    "iconUrl": "https://5tv.rest/favicon.ico",
-    "fileHash": "sha256-9dad322ef34e4c21ebf3cd2684cd162180827e7200e32c5f9f2ffc32c44332f8",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-    "fileSize": 23323,
-    "status": 1,
-    "language": "ar",
-    "authors": [
-      "elhaoy8474-png"
-    ],
-    "tvTypes": [
-      "TvSeries",
-      "Movie",
-      "Anime",
-      "AsianDrama"
-    ],
-    "version": 1,
-    "internalName": "FiveTV",
-    "description": "FiveTV - أفلام ومسلسلات وبرامج وأنمي من جميع التصنيفات",
-    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FiveTV.cs3",
-    "name": "FiveTV"
-  }
+    {
+        "iconUrl": "https://www.asia2tv.com/favicon.ico",
+        "fileHash": "sha256-675ab127c0fab673691cde914f77766390aeb23bb985d0d2f058581a927b08aa",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
+        "fileSize": 23309,
+        "status": 1,
+        "language": "ar",
+        "authors": [
+            "elhaoy8474-png"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "AsianDrama",
+            "Anime"
+        ],
+        "version": 1,
+        "internalName": "Asia2TV",
+        "description": "Asia2TV - \u0627\u0644\u0645\u0633\u0644\u0633\u0644\u0627\u062a \u0648\u0627\u0644\u0623\u0641\u0644\u0627\u0645 \u0648\u0627\u0644\u0628\u0631\u0627\u0645\u062c \u0627\u0644\u0622\u0633\u064a\u0648\u064a\u0629",
+        "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/Asia2TV.cs3",
+        "name": "Asia2TV"
+    },
+    {
+        "iconUrl": "https://asiashow.net/favicon.ico",
+        "fileHash": "sha256-38b3df9e886d1982289ee48c98863c50833b225ebe695bc02dfc502cb379ea61",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
+        "fileSize": 23322,
+        "status": 1,
+        "language": "ar",
+        "authors": [
+            "elhaoy8474-png"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Anime",
+            "AsianDrama"
+        ],
+        "version": 1,
+        "internalName": "AsiaShow",
+        "description": "AsiaShow - \u0627\u0644\u0645\u0633\u0644\u0633\u0644\u0627\u062a \u0648\u0627\u0644\u0623\u0641\u0644\u0627\u0645 \u0648\u0627\u0644\u0628\u0631\u0627\u0645\u062c \u0627\u0644\u0622\u0633\u064a\u0648\u064a\u0629",
+        "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/AsiaShow.cs3",
+        "name": "AsiaShow"
+    },
+    {
+        "iconUrl": "https://e.cimalight.co/favicon.ico",
+        "fileHash": "sha256-34825fc831553c6b8d9fa54edeed9e1696bd911fd5d49ba920f3be1604c296c0",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
+        "fileSize": 23314,
+        "status": 1,
+        "language": "ar",
+        "authors": [
+            "elhaoy8474-png"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Anime",
+            "AsianDrama"
+        ],
+        "version": 1,
+        "internalName": "CimaLight",
+        "description": "CimaLight - \u0623\u0641\u0644\u0627\u0645 \u0648\u0645\u0633\u0644\u0633\u0644\u0627\u062a \u0648\u0628\u0631\u0627\u0645\u062c",
+        "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/CimaLight.cs3",
+        "name": "CimaLight"
+    },
+    {
+        "iconUrl": "https://5tv.rest/favicon.ico",
+        "fileHash": "sha256-9dad322ef34e4c21ebf3cd2684cd162180827e7200e32c5f9f2ffc32c44332f8",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
+        "fileSize": 23323,
+        "status": 1,
+        "language": "ar",
+        "authors": [
+            "elhaoy8474-png"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Anime",
+            "AsianDrama"
+        ],
+        "version": 1,
+        "internalName": "FiveTV",
+        "description": "FiveTV - \u0623\u0641\u0644\u0627\u0645 \u0648\u0645\u0633\u0644\u0633\u0644\u0627\u062a \u0648\u0628\u0631\u0627\u0645\u062c \u0648\u0623\u0646\u0645\u064a \u0645\u0646 \u062c\u0645\u064a\u0639 \u0627\u0644\u062a\u0635\u0646\u064a\u0641\u0627\u062a",
+        "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FiveTV.cs3",
+        "name": "FiveTV"
+    }
 ]
