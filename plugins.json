@@ -1,10 +1,10 @@
 [
     {
         "iconUrl": "https://www.asia2tv.com/favicon.ico",
-        "fileHash": "sha256-6f0e0c9e9c4ef21e99299bf6dcc9fb7c3cd7c935bdff0ec3e0b9fbd442602f5f",
+        "fileHash": "sha256-4e1993b40e88831e4a0e350003b5984ff5c38a63431b34603b6dddb0a065f2d4",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-        "fileSize": 28799,
+        "fileSize": 29630,
         "status": 1,
         "language": "ar",
         "authors": [
@@ -24,10 +24,10 @@
     },
     {
         "iconUrl": "https://asiashow.net/favicon.ico",
-        "fileHash": "sha256-cb040f705326aa9b8b80e407f653f49b0c1c41f138153791430b87bb83616359",
+        "fileHash": "sha256-d45110671705bb5f3521940d423950f70cc1229c370a88b1cbbed08304515f0b",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-        "fileSize": 30404,
+        "fileSize": 31472,
         "status": 1,
         "language": "ar",
         "authors": [
@@ -47,10 +47,10 @@
     },
     {
         "iconUrl": "https://e.cimalight.co/favicon.ico",
-        "fileHash": "sha256-fd31c6c9fdfd440f2df826562ec3b916abb0ca9a66684893efc74adab73b8bd5",
+        "fileHash": "sha256-43fcaf6d03851051897da989cb24b9d6c1d63ebb31da0c27a3b14c5ed6a4d33b",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-        "fileSize": 30920,
+        "fileSize": 32045,
         "status": 1,
         "language": "ar",
         "authors": [
@@ -70,10 +70,10 @@
     },
     {
         "iconUrl": "https://5tv.rest/favicon.ico",
-        "fileHash": "sha256-ca6818b626e159c60df5569d07c27308afc945bfce1f850c3f641ebd1165b548",
+        "fileHash": "sha256-b6dafc6fafb4abaa73d8486c060471dd2fae0bbce39bfb5b029de41f3c7ddf8a",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-        "fileSize": 30065,
+        "fileSize": 31031,
         "status": 1,
         "language": "ar",
         "authors": [
