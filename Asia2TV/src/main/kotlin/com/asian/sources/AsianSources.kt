@@ -236,7 +236,73 @@ class Asia2TVProvider : AsianSiteProvider() {
         "/movies" to "الأفلام",
         "/catalog" to "دليل الأعمال"
     )
-    override val cardSelector = ".c-work-card, .c-catalog-card, .c-episode-card, article, a[href*='/catalog/'], a[href*='/episode/']"
+    override val cardSelector = "a[href*='/serie/'], a[href*='/movie/']"
+    override val searchPath: (String) -> String = {
+        "/catalog?q=${URLEncoder.encode(it, "UTF-8")}"
+    }
+
+    /**
+     * Asia2TV's current catalog is not a WordPress-style post list.
+     * Each work is a direct /serie/{id} or /movie/{id} anchor. Parsing
+     * generic article wrappers caused the first nested link/title to be
+     * reused for several cards and silently classified unknown URLs as series.
+     */
+    override fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> {
+        val results = LinkedHashMap<String, SearchResponse>()
+        document.select("a[href*='/serie/'], a[href*='/movie/']").forEach { anchor ->
+            val href = absolute(anchor) ?: return@forEach
+            val isMovie = Regex("/movie/\\d+").containsMatchIn(href)
+            val isSeries = Regex("/serie/\\d+").containsMatchIn(href)
+            if (!isMovie && !isSeries) return@forEach
+
+            val image = anchor.selectFirst("img")
+            val title = anchor.selectFirst("h2, h3, .mt-result-title, .c-work-title, .c-card-title")
+                ?.text()?.trim()?.takeIf { it.isNotBlank() }
+                ?: image?.attr("alt")?.trim()?.takeIf { it.isNotBlank() }
+                ?: anchor.attr("aria-label").trim().takeIf { it.isNotBlank() }
+                ?: anchor.attr("title").trim().takeIf { it.isNotBlank() }
+                ?: anchor.text().replace(Regex("(?i)VIP|مجاني|مميز|قريبًا|حفظ|القصة|البرومو|ASIA2TV"), " ")
+                    .replace(Regex("\\s+"), " ").trim()
+            if (title.length < 2) return@forEach
+
+            val poster = absolute(image, "src")
+                ?: absolute(image, "data-responsive-source")
+                ?: absolute(image, "data-src")
+                ?: absolute(image, "data-lazy-src")
+            val item = if (isMovie) {
+                newMovieSearchResponse(title, href, TvType.Movie) { posterUrl = poster }
+            } else {
+                newTvSeriesSearchResponse(title, href, TvType.TvSeries) { posterUrl = poster }
+            }
+            results.putIfAbsent(href.substringBefore("#"), item)
+        }
+        return results.values.toList()
+    }
+
+    private fun parseAsia2Episodes(doc: org.jsoup.nodes.Document, poster: String?): List<Episode> {
+        val defaultSeason = Regex("(?:الموسم|season)\\s*0*(\\d+)", RegexOption.IGNORE_CASE)
+            .find(doc.text())?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
+        val episodes = LinkedHashMap<String, Episode>()
+        doc.select("a[href*='/episode/']").forEach { anchor ->
+            val href = absolute(anchor) ?: return@forEach
+            val number = episodeNumber(anchor.text()) ?: episodeNumber(anchor.attr("aria-label"))
+                ?: episodeNumber(anchor.attr("title")) ?: return@forEach
+            val season = anchor.parents().firstOrNull {
+                it.hasAttr("data-season") || it.hasAttr("data-season-panel") ||
+                    it.id().startsWith("season", true) || it.hasClass("season-panel")
+            }?.let { node ->
+                Regex("\\d+").find(node.attr("data-season").ifBlank { node.attr("data-season-panel").ifBlank { node.id() } })
+                    ?.value?.toIntOrNull()
+            } ?: defaultSeason
+            episodes.putIfAbsent(href, newEpisode(href) {
+                name = "الحلقة $number"
+                episode = number
+                this.season = season
+                posterUrl = poster
+            })
+        }
+        return episodes.values.sortedWith(compareBy<Episode> { it.season ?: 1 }.thenBy { it.episode ?: Int.MAX_VALUE })
+    }
 
     override suspend fun load(url: String): LoadResponse? {
         val response = app.get(url)
@@ -258,7 +324,7 @@ class Asia2TVProvider : AsianSiteProvider() {
         val poster = pagePoster(doc)
         val plot = pagePlot(doc)
         val episodeMap = LinkedHashMap<String, Episode>()
-        parseEpisodes(doc, "a[href*='/episode/']", poster).forEach { episodeMap.putIfAbsent(it.data, it) }
+        parseAsia2Episodes(doc, poster).forEach { episodeMap.putIfAbsent(it.data, it) }
         val linkedPages = doc.select("a[href*='?page='], a[href*='&page=']")
             .mapNotNull { Regex("[?&]page=(\\d+)").find(it.attr("href"))?.groupValues?.getOrNull(1)?.toIntOrNull() }
             .filter { it > 1 && it <= 20 }.distinct().sorted()
@@ -266,7 +332,7 @@ class Asia2TVProvider : AsianSiteProvider() {
             val pageUrl = seriesUrl + (if (seriesUrl.contains("?")) "&" else "?") + "page=" + page + "#episodes"
             val pageResponse = app.get(pageUrl)
             if (pageResponse.code in 200..299) {
-                parseEpisodes(pageResponse.document, "a[href*='/episode/']", poster)
+                parseAsia2Episodes(pageResponse.document, poster)
                     .forEach { episodeMap.putIfAbsent(it.data, it) }
             }
         }
