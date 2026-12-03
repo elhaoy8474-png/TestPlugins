@@ -429,7 +429,7 @@ class Asia2TVProvider : AsianSiteProvider() {
      */
     override fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> {
         val results = LinkedHashMap<String, SearchResponse>()
-        document.select("a[href*='/serie/'], a[href*='/movie/']").forEach { anchor ->
+        document.select("a[href*='/serie/'], a[href*='/movie/'], a[href*='/episode/']").forEach { anchor ->
             val href = absolute(anchor) ?: return@forEach
             val isMovie = Regex("/movie/\\d+").containsMatchIn(href)
             val isSeries = Regex("/serie/\\d+").containsMatchIn(href)
