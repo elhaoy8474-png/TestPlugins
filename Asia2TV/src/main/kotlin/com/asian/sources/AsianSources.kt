@@ -334,9 +334,9 @@ class Asia2TVProvider : AsianSiteProvider() {
                 ?: anchor.selectFirst("img")?.attr("alt")?.trim()?.takeIf { it.isNotBlank() }
                 ?: anchor.text().trim()
             if (title.length < 2) return@forEach
-            val poster = anchor.selectFirst("img")?.let { image ->
+            val image = anchor.select("img").firstOrNull()
+            val poster: String? = if (image == null) null else
                 absolute(image, "src") ?: absolute(image, "data-src") ?: absolute(image, "data-lazy-src")
-            }
             val isEpisode = title.contains("الحلقة") || href.contains("الحلقة") ||
                 Regex("/episode[s]?/", RegexOption.IGNORE_CASE).containsMatchIn(href)
             val item = if (forcedMovie && !isEpisode) {
