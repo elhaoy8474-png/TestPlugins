@@ -192,19 +192,22 @@ abstract class AsianSiteProvider : MainAPI() {
         val targets = LinkedHashSet<String>()
         // Keep the episode page first: many supported extractors resolve from its URL.
         targets.add(pageUrl)
-        doc.select("iframe[src], iframe[data-src], video[src], video source[src], " +
-            "a[href*=/embed/], a[href*=player], a[href*=watch], " +
-            "button[data-server-url], a[data-server-url], link[itemprop=embedUrl][href], " +
-            "[data-etk-hosted-src], [data-etk-hosted-entry]").forEach { el ->
-            val attr = when {
-                el.hasAttr("data-server-url") -> "data-server-url"
-                el.hasAttr("data-etk-hosted-src") -> "data-etk-hosted-src"
-                el.hasAttr("data-etk-hosted-entry") -> "data-etk-hosted-entry"
-                el.tagName() == "a" || el.tagName() == "link" -> "href"
-                else -> "src"
-            }
-            (absolute(el, attr) ?: absolute(el, "data-src"))?.let { candidate ->
-                if (candidate.startsWith("http")) targets.add(candidate)
+        doc.select(
+            "li.serverslist[data-server], [data-server], " +
+                "iframe[src], iframe[data-src], iframe[data-original], " +
+                "video[src], video source[src], " +
+                "a[href*=/embed/], a[href*=player], a[href*=watch], " +
+                "button[data-server-url], a[data-server-url], link[itemprop=embedUrl][href], " +
+                "[data-etk-hosted-src], [data-etk-hosted-entry]"
+        ).forEach { el ->
+            val attrs = listOf(
+                "data-server", "data-server-url", "data-etk-hosted-src",
+                "data-etk-hosted-entry", "data-src", "data-original", "src", "href"
+            )
+            attrs.firstNotNullOfOrNull { attr ->
+                if (el.hasAttr(attr)) absolute(el, attr) else null
+            }?.let { candidate ->
+                if (candidate.startsWith("http") && candidate != pageUrl) targets.add(candidate)
             }
         }
         var found = false
@@ -228,6 +231,10 @@ abstract class AsianSiteProvider : MainAPI() {
 }
 
 class Asia2TVProvider : AsianSiteProvider() {
+    companion object {
+        private const val MIRROR_URL = "https://ww1.asia2tv.pw"
+    }
+
     override var mainUrl = "https://asia2tv.com"
     override var name = "Asia2TV"
     override val homeSections = listOf(
@@ -236,7 +243,149 @@ class Asia2TVProvider : AsianSiteProvider() {
         "/movies" to "الأفلام",
         "/catalog" to "دليل الأعمال"
     )
+    private val mirrorSections = listOf(
+        "/category/new-episodes/" to "المرآة — الحلقات الجديدة",
+        "/category/asian-drama/" to "المرآة — الدراما الآسيوية",
+        "/category/asian-drama/korean/" to "الدراما الكورية",
+        "/category/asian-drama/japanese/" to "الدراما اليابانية",
+        "/category/asian-drama/chinese-taiwanese/" to "الدراما الصينية والتايوانية",
+        "/category/asian-drama/thai/" to "الدراما التايلاندية",
+        "/category/asian-drama/kshow/" to "برامج الترفيه",
+        "/category/asian-movies/" to "الأفلام الآسيوية",
+        "/status/ongoing-drama/" to "الدراما المستمرة",
+        "/completed-dramas/" to "الدراما المكتملة",
+        "/status/upcoming-drama/" to "الدراما القادمة"
+    )
+    override val mainPage get() = mainPageOf(
+        *(homeSections.map { (path, title) -> "$mainUrl$path" to title } +
+            mirrorSections.map { (path, title) -> "$MIRROR_URL$path" to title }).toTypedArray()
+    )
     override val cardSelector = "a[href*='/serie/'], a[href*='/movie/']"
+
+    private fun isMirror(url: String): Boolean =
+        url.contains("ww1.asia2tv.pw", ignoreCase = true)
+
+    override fun pageUrl(path: String, page: Int): String {
+        val base = if (path.startsWith("http")) path else fixUrl(path)
+        if (page <= 1) return base
+        return if (isMirror(base)) {
+            "${base.trimEnd('/')}/page/$page/"
+        } else {
+            val separator = if (base.contains("?")) "&" else "?"
+            "$base${separator}page=$page"
+        }
+    }
+
+    override fun parseCards(
+        document: org.jsoup.nodes.Document,
+        sectionPath: String
+    ): List<SearchResponse> {
+        if (isMirror(sectionPath)) return parseMirrorCards(document, sectionPath)
+        return parseCards(document)
+    }
+
+    private fun parseMirrorCards(
+        document: org.jsoup.nodes.Document,
+        sectionPath: String
+    ): List<SearchResponse> {
+        val results = LinkedHashMap<String, SearchResponse>()
+        val forcedMovie = sectionPath.contains("asian-movies", true)
+        document.select(".box-item, .postmovie, article, .post").forEach { card ->
+            val anchor = if (card.tagName() == "a") card else
+                card.select("h2 a[href], h3 a[href], .postmovie-photo > a[href], a[href]").firstOrNull()
+                    ?: return@forEach
+            val href = absolute(anchor) ?: return@forEach
+            if (!isMirror(href) || href.contains("/category/") || href.contains("/genre/") ||
+                href.contains("/status/") || href.contains("/page/")) return@forEach
+            val title = card.selectFirst("h2, h3, .titlepisode")?.text()?.trim()
+                ?.takeIf { it.isNotBlank() }
+                ?: anchor.attr("title").trim().takeIf { it.isNotBlank() }
+                ?: anchor.selectFirst("img")?.attr("alt")?.trim()?.takeIf { it.isNotBlank() }
+                ?: anchor.text().trim()
+            if (title.length < 2) return@forEach
+            val poster = anchor.selectFirst("img")?.let { image ->
+                absolute(image, "src") ?: absolute(image, "data-src") ?: absolute(image, "data-lazy-src")
+            }
+            val isEpisode = title.contains("الحلقة") || href.contains("الحلقة") ||
+                Regex("/episode[s]?/", RegexOption.IGNORE_CASE).containsMatchIn(href)
+            val item = if (forcedMovie && !isEpisode) {
+                newMovieSearchResponse(title, href, TvType.Movie) { posterUrl = poster }
+            } else {
+                newTvSeriesSearchResponse(title, href, TvType.TvSeries) { posterUrl = poster }
+            }
+            results.putIfAbsent(href.substringBefore("#"), item)
+        }
+        return results.values.toList()
+    }
+
+    override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
+        val requested = request.data.ifBlank { homeSections.firstOrNull()?.first ?: "/" }
+        val target = if (requested.startsWith("http")) requested else fixUrl(requested)
+        val response = app.get(pageUrl(target, page))
+        if (response.code !in 200..299) return newHomePageResponse(request.name, emptyList())
+        val items = if (isMirror(target)) parseMirrorCards(response.document, target)
+            else parseCards(response.document)
+        return newHomePageResponse(request.name, items)
+    }
+
+    override suspend fun search(query: String): List<SearchResponse> {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val primary = runCatching { app.get("$mainUrl/catalog?q=$encoded") }
+            .getOrNull()?.takeIf { it.code in 200..299 }?.document
+            ?.let { parseCards(it) }.orEmpty()
+        val mirror = runCatching { app.get("$MIRROR_URL/?s=$encoded") }
+            .getOrNull()?.takeIf { it.code in 200..299 }?.document
+            ?.let { parseMirrorCards(it, MIRROR_URL) }.orEmpty()
+        return (primary + mirror).distinctBy { it.url }
+    }
+
+    private fun parseMirrorEpisodes(doc: org.jsoup.nodes.Document, poster: String?): List<Episode> {
+        val episodes = LinkedHashMap<String, Episode>()
+        doc.select(".loop-episode a[href], .box-episode .loop-episode a[href]").forEach { anchor ->
+            val href = absolute(anchor) ?: return@forEach
+            if (!isMirror(href)) return@forEach
+            val label = anchor.selectFirst(".titlepisode")?.text()?.trim()
+                ?.ifBlank { anchor.text().trim() } ?: anchor.text().trim()
+            if (label.isBlank()) return@forEach
+            val number = episodeNumber(label) ?: return@forEach
+            episodes.putIfAbsent(href, newEpisode(href) {
+                name = label
+                episode = number
+                season = 1
+                posterUrl = poster
+            })
+        }
+        return episodes.values.sortedBy { it.episode ?: Int.MAX_VALUE }
+    }
+
+    private suspend fun loadMirrorPage(url: String): LoadResponse? {
+        val response = app.get(url, referer = MIRROR_URL)
+        if (response.code !in 200..299) return null
+        var doc = response.document
+        var seriesUrl = url
+        if (doc.selectFirst(".single-episode") != null) {
+            val parent = doc.selectFirst("a.drama-name[href]")?.let { absolute(it) }
+                ?: return null
+            val seriesResponse = app.get(parent, referer = MIRROR_URL)
+            if (seriesResponse.code !in 200..299) return null
+            doc = seriesResponse.document
+            seriesUrl = parent
+        }
+        val title = pageTitle(doc)
+        val poster = pagePoster(doc)
+        val plot = pagePlot(doc)
+        val episodes = parseMirrorEpisodes(doc, poster)
+        if (episodes.isNotEmpty()) {
+            return newTvSeriesLoadResponse(title, seriesUrl, TvType.TvSeries, episodes) {
+                posterUrl = poster
+                this.plot = plot
+            }
+        }
+        return newMovieLoadResponse(title, url, TvType.Movie, url) {
+            posterUrl = poster
+            this.plot = plot
+        }
+    }
     override val searchPath: (String) -> String = {
         "/catalog?q=${URLEncoder.encode(it, "UTF-8")}"
     }
@@ -305,6 +454,7 @@ class Asia2TVProvider : AsianSiteProvider() {
     }
 
     override suspend fun load(url: String): LoadResponse? {
+        if (isMirror(url)) return loadMirrorPage(url)
         val response = app.get(url)
         if (response.code !in 200..299) return null
         var doc = response.document
@@ -347,15 +497,52 @@ class Asia2TVProvider : AsianSiteProvider() {
         }
     }
 
+    private suspend fun findMirrorEpisode(primaryDoc: org.jsoup.nodes.Document): String? {
+        val primaryEpisodeNumber = episodeNumber(pageTitle(primaryDoc))
+            ?: episodeNumber(primaryDoc.text())
+        val primarySeriesAnchor = primaryDoc.selectFirst("a[href*='/serie/']")
+        val seriesName = primarySeriesAnchor?.text()?.trim()?.takeIf { it.length > 1 }
+            ?: return null
+        val query = URLEncoder.encode(seriesName, "UTF-8")
+        val searchDoc = runCatching { app.get("$MIRROR_URL/?s=$query").document }.getOrNull()
+            ?: return null
+        val candidates = LinkedHashSet<String>()
+        searchDoc.select(".box-item a[href], .postmovie a[href], h2 a[href], h3 a[href]").forEach { a ->
+            val href = absolute(a) ?: return@forEach
+            if (isMirror(href) && !href.contains("/category/") &&
+                !href.contains("الحلقة") && !href.contains("/page/")) candidates.add(href)
+        }
+        for (candidate in candidates) {
+            val seriesDoc = runCatching { app.get(candidate, referer = MIRROR_URL).document }.getOrNull()
+                ?: continue
+            val matching = parseMirrorEpisodes(seriesDoc, pagePoster(seriesDoc))
+            val episode = matching.firstOrNull { it.episode == primaryEpisodeNumber }
+                ?: matching.firstOrNull {
+                    it.name.trim().equals(pageTitle(primaryDoc).trim(), ignoreCase = true)
+                }
+            if (episode != null) return episode.data
+        }
+        return null
+    }
+
     override suspend fun loadLinks(
         data: String, isCasting: Boolean,
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        // Asia2TV's inspected episode/movie pages redirect playback to login/VIP.
-        // Do not mistake trailer or promotional media for the requested full episode.
-        val doc = app.get(data).document
-        if (doc.select("a.c-watch-entry[href*=/login]").isNotEmpty()) return false
+        // The current .com guest page may expose only the official login/VIP gate.
+        // Do not scrape trailers or attempt to bypass that gate: look for the same public
+        // episode on the independently published WordPress mirror instead.
+        if (isMirror(data)) return extractPublicLinks(data, subtitleCallback, callback)
+        val response = app.get(data, referer = mainUrl)
+        if (response.code !in 200..299) return false
+        val doc = response.document
+        if (doc.select("a.c-watch-entry[href*=/login]").isNotEmpty()) {
+            val mirrorEpisode = findMirrorEpisode(doc)
+            return if (mirrorEpisode != null) {
+                extractPublicLinks(mirrorEpisode, subtitleCallback, callback)
+            } else false
+        }
         return extractPublicLinks(data, subtitleCallback, callback)
     }
 }
