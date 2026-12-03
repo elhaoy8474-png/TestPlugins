@@ -90,9 +90,9 @@ abstract class AsianSiteProvider : MainAPI() {
                 else -> ch
             }
         }.joinToString("")
-        val explicit = Regex("(?:episode|ep|الحلقة)\s*0*(\\d+)", RegexOption.IGNORE_CASE)
+        val explicit = Regex("(?:episode|ep|الحلقة)\\s*0*(\\d+)", RegexOption.IGNORE_CASE)
             .find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
-        return explicit ?: Regex("(?:^|\\D)(\\d+)\s*$").find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        return explicit ?: Regex("(?:^|\\D)(\\d+)\\s*$").find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
     }
 
     protected fun parseEpisodes(doc: org.jsoup.nodes.Document, selectors: String, poster: String?): List<Episode> {
