@@ -182,6 +182,23 @@ abstract class AsianSiteProvider : MainAPI() {
         }
     }
 
+    protected fun decodeCandidate(raw: String): String? {
+        val value = raw.trim().replace("\\\\/", "/").replace("\\u0026", "&")
+        val decoded = runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
+        val choices = LinkedHashSet<String>()
+        choices.add(value)
+        choices.add(decoded)
+        val base64 = runCatching {
+            val normalized = value.replace('-', '+').replace('_', '/')
+            val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
+            String(java.util.Base64.getDecoder().decode(padded), Charsets.UTF_8)
+        }.getOrNull()
+        if (!base64.isNullOrBlank()) choices.add(base64)
+        return choices.firstOrNull { candidate ->
+            candidate.startsWith("https://", true) || candidate.startsWith("http://", true)
+        }?.let { fixUrlNull(it) }
+    }
+
     protected suspend fun extractPublicLinks(
         pageUrl: String,
         subtitleCallback: (SubtitleFile) -> Unit,
@@ -196,20 +213,32 @@ abstract class AsianSiteProvider : MainAPI() {
         doc.select("iframe[src], iframe[data-src], video[src], video source[src], " +
             "a[href*=/embed/], a[href*=player], a[href*=watch], " +
             "button[data-server-url], a[data-server-url], link[itemprop=embedUrl][href], " +
-            "[data-etk-hosted-src], [data-etk-hosted-entry]").forEach { el ->
-            val attr = when {
-                el.hasAttr("data-server-url") -> "data-server-url"
-                el.hasAttr("data-etk-hosted-src") -> "data-etk-hosted-src"
-                el.hasAttr("data-etk-hosted-entry") -> "data-etk-hosted-entry"
-                el.tagName() == "a" || el.tagName() == "link" -> "href"
-                else -> "src"
+            "[data-etk-hosted-src], [data-etk-hosted-entry], [data-etk-src], " +
+            "[data-link], [data-url], [data-src], [data-embed]").forEach { el ->
+            val attrs = listOf("data-server-url", "data-etk-hosted-src", "data-etk-hosted-entry",
+                "data-etk-src", "data-link", "data-url", "data-embed", "href", "src",
+                "data-src", "data-lazy-src")
+            attrs.forEach { attr ->
+                val raw = el.attr(attr).trim()
+                if (raw.startsWith("http", true)) fixUrlNull(raw)?.let { targets.add(it) }
+                else if (raw.isNotBlank()) decodeCandidate(raw)?.let { targets.add(it) }
             }
-            (absolute(el, attr) ?: absolute(el, "data-src"))?.let { candidate ->
-                if (candidate.startsWith("http")) targets.add(candidate)
+        }
+        // Player configurations are frequently embedded in script blocks rather than DOM attributes.
+        val mediaValue = Regex("""(?i)(?:file|source|src|url|hls|video_url|embed_url)\\s*["']?\\s*[:=]\\s*["']([^"'<> ]+)["']""")
+        doc.select("script").forEach { script ->
+            mediaValue.findAll(script.data() + script.html()).forEach { match ->
+                decodeCandidate(match.groupValues[1])?.let { targets.add(it) }
+            }
+            Regex("""(?i)atob\\(["']([^"']+)["']\\)""").findAll(script.data() + script.html()).forEach { match ->
+                decodeCandidate(match.groupValues[1])?.let { targets.add(it) }
             }
         }
         var found = false
+        val attempted = LinkedHashSet<String>()
+        // Resolve every distinct public server; a failed host must not prevent the remaining servers.
         for (target in targets) {
+            if (!attempted.add(target)) continue
             runCatching {
                 loadExtractor(target, pageUrl, subtitleCallback) {
                     found = true
