@@ -8,3 +8,8 @@ cloudstream {
     tvTypes = listOf("TvSeries", "Movie", "Anime")
     iconUrl = "https://www.asia2tv.com/favicon.ico"
 }
+
+dependencies {
+    // CloudStream provides coroutines at runtime; this exposes their API to the plugin compiler.
+    compileOnly("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+}
