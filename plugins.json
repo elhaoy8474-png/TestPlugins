@@ -1,10 +1,10 @@
 [
     {
         "iconUrl": "https://www.asia2tv.com/favicon.ico",
-        "fileHash": "sha256-4e1993b40e88831e4a0e350003b5984ff5c38a63431b34603b6dddb0a065f2d4",
+        "fileHash": "sha256-a05f7f268e4684e526d562cbfd086f25b7af1a237d46d18da99b7c738d34384a",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-        "fileSize": 29630,
+        "fileSize": 30137,
         "status": 1,
         "language": "ar",
         "authors": [
@@ -13,7 +13,6 @@
         "tvTypes": [
             "TvSeries",
             "Movie",
-            "AsianDrama",
             "Anime"
         ],
         "version": 1,
@@ -24,10 +23,10 @@
     },
     {
         "iconUrl": "https://asiashow.net/favicon.ico",
-        "fileHash": "sha256-d45110671705bb5f3521940d423950f70cc1229c370a88b1cbbed08304515f0b",
+        "fileHash": "sha256-79cdb096d245d86728d4838d6aed85d3765bb35f1699734575c018cc889df0e7",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-        "fileSize": 31472,
+        "fileSize": 32190,
         "status": 1,
         "language": "ar",
         "authors": [
@@ -36,8 +35,7 @@
         "tvTypes": [
             "TvSeries",
             "Movie",
-            "Anime",
-            "AsianDrama"
+            "Anime"
         ],
         "version": 1,
         "internalName": "AsiaShow",
@@ -47,10 +45,10 @@
     },
     {
         "iconUrl": "https://e.cimalight.co/favicon.ico",
-        "fileHash": "sha256-43fcaf6d03851051897da989cb24b9d6c1d63ebb31da0c27a3b14c5ed6a4d33b",
+        "fileHash": "sha256-287bf893294aa78d87605c0b8db15be876c9fab8a7a01c71acdfe513f632ab88",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-        "fileSize": 32045,
+        "fileSize": 32502,
         "status": 1,
         "language": "ar",
         "authors": [
@@ -59,8 +57,7 @@
         "tvTypes": [
             "TvSeries",
             "Movie",
-            "Anime",
-            "AsianDrama"
+            "Anime"
         ],
         "version": 1,
         "internalName": "CimaLight",
@@ -70,10 +67,10 @@
     },
     {
         "iconUrl": "https://5tv.rest/favicon.ico",
-        "fileHash": "sha256-b6dafc6fafb4abaa73d8486c060471dd2fae0bbce39bfb5b029de41f3c7ddf8a",
+        "fileHash": "sha256-f6a205579b4420108ae1ed813f8fe8ea56630921ece8f254d4b10bbc1562e00c",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-        "fileSize": 31031,
+        "fileSize": 31510,
         "status": 1,
         "language": "ar",
         "authors": [
@@ -82,8 +79,7 @@
         "tvTypes": [
             "TvSeries",
             "Movie",
-            "Anime",
-            "AsianDrama"
+            "Anime"
         ],
         "version": 1,
         "internalName": "FiveTV",
