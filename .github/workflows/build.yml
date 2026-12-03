@@ -12,6 +12,7 @@ on:
       - main
       - dramabox-diagnostic-v4
       - feature/faselhd-provider
+      - feature/asia2tv-playback-reliability
     paths-ignore:
       - '*.md'
 
@@ -53,7 +54,7 @@ jobs:
         working-directory: src
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon make makePluginsJson
+          ./gradlew --no-daemon :AsianSources:testDebugUnitTest make makePluginsJson
           find . -type f -name '*.cs3' -exec cp {} "$GITHUB_WORKSPACE/builds/" \;
           cp build/plugins.json "$GITHUB_WORKSPACE/builds/plugins.json"
 
