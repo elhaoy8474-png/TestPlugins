@@ -191,7 +191,7 @@ abstract class AsianSiteProvider : MainAPI() {
         val base64 = runCatching {
             val normalized = value.replace('-', '+').replace('_', '/')
             val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
-            String(java.util.Base64.getDecoder().decode(padded), Charsets.UTF_8)
+            String(android.util.Base64.decode(padded, android.util.Base64.DEFAULT), Charsets.UTF_8)
         }.getOrNull()
         if (!base64.isNullOrBlank()) {
             choices.add(base64)
