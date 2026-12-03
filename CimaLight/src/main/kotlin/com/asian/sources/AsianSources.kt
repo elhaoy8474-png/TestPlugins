@@ -68,12 +68,15 @@ abstract class AsianSiteProvider : MainAPI() {
         return output.values.toList()
     }
 
+    protected open fun parseCards(document: org.jsoup.nodes.Document, sectionPath: String): List<SearchResponse> =
+        parseCards(document)
+
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
         val path = request.data.ifBlank { homeSections.firstOrNull()?.first ?: "/" }
         val target = pageUrl(path, page)
         val response = app.get(target)
         if (response.code !in 200..299) return newHomePageResponse(emptyList())
-        return newHomePageResponse(listOf(HomePageList(request.name, parseCards(response.document))))
+        return newHomePageResponse(listOf(HomePageList(request.name, parseCards(response.document, path))))
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
@@ -97,11 +100,31 @@ abstract class AsianSiteProvider : MainAPI() {
 
     protected fun parseEpisodes(doc: org.jsoup.nodes.Document, selectors: String, poster: String?): List<Episode> {
         val seen = LinkedHashMap<String, Episode>()
-        doc.select(selectors).forEach { a ->
-            val href = absolute(a) ?: return@forEach
+        doc.select(selectors).forEach { element ->
+            val link = if (element.hasClass("ftv-series-episode-card__play")) {
+                element.parent()?.selectFirst("a.ftv-series-episode-card[href]")
+                    ?: element.parents().firstOrNull { it.hasClass("ftv-episode-completion-item") }
+                        ?.selectFirst("a.ftv-series-episode-card[href]")
+                    ?: element
+            } else if (element.tagName() == "a") {
+                element
+            } else {
+                element.selectFirst("a[href]") ?: return@forEach
+            }
+            val href = absolute(link) ?: return@forEach
             if (href == mainUrl || href.contains("/login", true)) return@forEach
-            val label = a.text().trim().ifBlank { a.attr("title") }.ifBlank { return@forEach }
-            val seasonNode = a.parents().firstOrNull {
+            val visible = link.text().trim()
+            val title = link.attr("title").trim()
+            val visibleNumber = episodeNumber(visible)
+            val titleNumber = episodeNumber(title)
+            val number = titleNumber ?: visibleNumber
+            val label = when {
+                titleNumber != null && visibleNumber != null && titleNumber != visibleNumber -> "الحلقة $titleNumber"
+                visible.isNotBlank() -> visible
+                number != null -> "الحلقة $number"
+                else -> title.ifBlank { return@forEach }
+            }
+            val seasonNode = link.parents().firstOrNull {
                 it.hasAttr("data-season-panel") || it.hasAttr("data-season") ||
                     it.id().startsWith("Season", true) || it.hasClass("season-panel") ||
                     it.hasClass("season") || it.hasClass("SeasonsBox") || it.hasClass("ftv-season-panel")
@@ -109,10 +132,12 @@ abstract class AsianSiteProvider : MainAPI() {
             val seasonRaw = seasonNode?.attr("data-season-panel")?.ifBlank {
                 seasonNode.attr("data-season")
             }?.ifBlank { seasonNode.id() }?.ifBlank { seasonNode.text() }
-            val seasonNumber = seasonRaw?.let { Regex("(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+            val seasonNumber = seasonRaw?.let {
+                Regex("(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            }
             val ep = newEpisode(href) {
                 name = label
-                episode = episodeNumber(label)
+                episode = number ?: episodeNumber(label)
                 season = seasonNumber
                 posterUrl = poster
             }
@@ -121,7 +146,7 @@ abstract class AsianSiteProvider : MainAPI() {
         return seen.values.toList()
     }
 
-    protected fun pageTitle(doc: org.jsoup.nodes.Document): String =
+        protected fun pageTitle(doc: org.jsoup.nodes.Document): String =
         (doc.select("h1, .ftv-content-hero__title, .entry-title").firstOrNull()?.text()
             ?: doc.selectFirst("meta[property=og:title]")?.attr("content")
             ?: doc.title()).trim().substringBefore(" | ").ifBlank { name }
@@ -327,8 +352,13 @@ class CimaLightAsianProvider : AsianSiteProvider() {
     override val cardSelector = ".block-series, .pm-video, .pm-video-thumb, .pm-li-video, .item, article"
     override val searchPath: (String) -> String = { "/search.php?keywords=${URLEncoder.encode(it, "UTF-8")}" }
 
-    override fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> {
+    override fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> =
+        parseCards(document, "")
+
+    override fun parseCards(document: org.jsoup.nodes.Document, sectionPath: String): List<SearchResponse> {
         val grouped = LinkedHashMap<String, SearchResponse>()
+        val forceMovie = sectionPath.contains("movie", true)
+        val forceAnime = sectionPath.contains("anime", true)
         document.select(".block-post, .pm-video-thumb, .pm-video, .pm-li-video").forEach { card ->
             val anchor = card.selectFirst("a[href*='watch.php']") ?: return@forEach
             val href = absolute(anchor) ?: return@forEach
@@ -341,11 +371,11 @@ class CimaLightAsianProvider : AsianSiteProvider() {
                 .trim()
             if (seriesTitle.length < 2) return@forEach
             val poster = posterOf(card)
-            val isMovie = rawTitle.contains("فيلم", true) || rawTitle.contains("movie", true)
-            val response = if (isMovie) {
-                newMovieSearchResponse(seriesTitle, href, TvType.Movie) { posterUrl = poster }
-            } else {
-                newTvSeriesSearchResponse(seriesTitle, href, TvType.TvSeries) { posterUrl = poster }
+            val isMovie = forceMovie || rawTitle.contains("فيلم", true) || rawTitle.contains("movie", true)
+            val response = when {
+                forceAnime -> newAnimeSearchResponse(seriesTitle, href, TvType.Anime) { posterUrl = poster }
+                isMovie -> newMovieSearchResponse(seriesTitle, href, TvType.Movie) { posterUrl = poster }
+                else -> newTvSeriesSearchResponse(seriesTitle, href, TvType.TvSeries) { posterUrl = poster }
             }
             grouped.putIfAbsent(seriesTitle.lowercase(), response)
         }
@@ -364,7 +394,7 @@ class CimaLightAsianProvider : AsianSiteProvider() {
         val plot = pagePlot(doc)
         val episodes = parseEpisodes(doc,
             ".SeasonsBox a[href*='watch.php'], .serie_eps a[href*='watch.php'], .episodes a[href*='watch.php']", poster)
-        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes) {
+        if (doc.selectFirst(".SeasonsBox, .serie_eps, .episodes") != null || episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes) {
             posterUrl = poster
             this.plot = plot
         }
