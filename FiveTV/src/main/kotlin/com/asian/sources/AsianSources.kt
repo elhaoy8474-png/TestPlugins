@@ -43,7 +43,7 @@ abstract class AsianSiteProvider : MainAPI() {
         return absolute(img, "src") ?: absolute(img, "data-src") ?: absolute(img, "data-lazy-src")
     }
 
-    protected fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> {
+    protected open fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> {
         val output = LinkedHashMap<String, SearchResponse>()
         document.select(cardSelector).forEach { card ->
             val anchor = if (card.tagName() == "a") card else card.select("a[href]").firstOrNull() ?: return@forEach
@@ -78,9 +78,11 @@ abstract class AsianSiteProvider : MainAPI() {
         return parseCards(response.document)
     }
 
-    protected fun episodeNumber(text: String): Int? =
-        Regex("(?:episode|ep|الحلقة)[^0-9]*(\\d+)|(\\d+)", RegexOption.IGNORE_CASE)
-            .find(text)?.groupValues?.drop(1)?.firstOrNull { it.isNotBlank() }?.toIntOrNull()
+    protected fun episodeNumber(text: String): Int? {
+        val explicit = Regex("(?:episode|ep|الحلقة)\\s*0*(\\d+)", RegexOption.IGNORE_CASE)
+            .find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        return explicit ?: Regex("(?:^|\\D)(\\d+)\\s*$").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    }
 
     protected fun parseEpisodes(doc: org.jsoup.nodes.Document, selectors: String, poster: String?): List<Episode> {
         val seen = LinkedHashMap<String, Episode>()
@@ -88,9 +90,17 @@ abstract class AsianSiteProvider : MainAPI() {
             val href = absolute(a) ?: return@forEach
             if (href == mainUrl || href.contains("/login", true)) return@forEach
             val label = a.text().trim().ifBlank { a.attr("title") }.ifBlank { return@forEach }
+            val seasonNode = a.parents().firstOrNull {
+                it.hasAttr("data-season-panel") || it.id().startsWith("Season", true) ||
+                    it.hasClass("season-panel") || it.hasClass("season")
+            }
+            val seasonRaw = seasonNode?.attr("data-season-panel")?.ifBlank { seasonNode.id() }
+                ?.ifBlank { seasonNode.text() }
+            val seasonNumber = seasonRaw?.let { Regex("(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
             val ep = newEpisode(href) {
                 name = label
                 episode = episodeNumber(label)
+                season = seasonNumber
                 posterUrl = poster
             }
             seen.putIfAbsent(href, ep)
@@ -149,8 +159,16 @@ abstract class AsianSiteProvider : MainAPI() {
         // Keep the episode page first: many supported extractors resolve from its URL.
         targets.add(pageUrl)
         doc.select("iframe[src], iframe[data-src], video[src], video source[src], " +
-            "a[href*=/embed/], a[href*=player], a[href*=watch]").forEach { el ->
-            val attr = if (el.tagName() == "a") "href" else "src"
+            "a[href*=/embed/], a[href*=player], a[href*=watch], " +
+            "button[data-server-url], a[data-server-url], link[itemprop=embedUrl][href], " +
+            "[data-etk-hosted-src], [data-etk-hosted-entry]").forEach { el ->
+            val attr = when {
+                el.hasAttr("data-server-url") -> "data-server-url"
+                el.hasAttr("data-etk-hosted-src") -> "data-etk-hosted-src"
+                el.hasAttr("data-etk-hosted-entry") -> "data-etk-hosted-entry"
+                el.tagName() == "a" || el.tagName() == "link" -> "href"
+                else -> "src"
+            }
             (absolute(el, attr) ?: absolute(el, "data-src"))?.let { candidate ->
                 if (candidate.startsWith("http")) targets.add(candidate)
             }
@@ -247,6 +265,34 @@ class FiveTVProvider : AsianSiteProvider() {
             posterUrl = poster
             this.plot = plot
         }
+    }
+
+    override suspend fun loadLinks(
+        data: String, isCasting: Boolean,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val response = app.get(data, referer = mainUrl)
+        if (response.code !in 200..299) return false
+        val doc = response.document
+        val servers = LinkedHashSet<String>()
+        doc.select("[data-server-url], .ftv-media-servers a[href], .ftv-media-servers iframe[src]")
+            .forEach { element ->
+                val candidate = element.attr("data-server-url")
+                    .ifBlank { element.attr("href") }
+                    .ifBlank { element.attr("src") }
+                if (candidate.startsWith("http")) servers.add(candidate)
+            }
+        var found = false
+        for (server in servers) {
+            runCatching {
+                loadExtractor(server, data, subtitleCallback) {
+                    found = true
+                    callback(it)
+                }
+            }
+        }
+        return if (found) true else extractPublicLinks(data, subtitleCallback, callback)
     }
 }
 
