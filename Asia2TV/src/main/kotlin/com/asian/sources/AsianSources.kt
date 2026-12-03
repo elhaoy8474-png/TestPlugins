@@ -220,8 +220,9 @@ class FiveTVProvider : AsianSiteProvider() {
     override val homeSections = listOf(
         "/" to "الرئيسية",
         "/category/اسيوي/" to "المسلسلات الآسيوية",
-        "/series/" to "المسلسلات",
-        "/movies/" to "الأفلام",
+        "/latest-series/" to "أحدث المسلسلات",
+        "/latest-movies/" to "أحدث الأفلام",
+        "/discover/" to "اكتشف المحتوى",
         "/latest-episodes/" to "آخر الحلقات"
     )
     override val cardSelector = ".ftv-content-card, .ftv-series-card, .ftv-movie-card, article, .post"
@@ -234,7 +235,7 @@ class FiveTVProvider : AsianSiteProvider() {
         val poster = pagePoster(doc)
         val plot = pagePlot(doc)
         val episodes = parseEpisodes(doc,
-            ".ftv-series-episode-card[href], .ftv-episode-completion-item a[href], a[href*='/episode/']", poster)
+            ".ftv-series-episode-card[href], .ftv-episode-card[href], .ftv-episode-completion-item a[href], a[href*='/episode/']", poster)
         if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.AsianDrama, episodes) {
             posterUrl = poster
             this.plot = plot
@@ -250,10 +251,17 @@ class CimaLightAsianProvider : AsianSiteProvider() {
     override var mainUrl = "https://e.cimalight.co"
     override var name = "CimaLight آسيوي"
     override val homeSections = listOf(
-        "/category.php?cat=asian-series" to "مسلسلات آسيوية",
-        "/all-series.php" to "أحدث المسلسلات",
+        "/newvideos.php" to "أحدث الإضافات",
+        "/topvideos.php" to "الأكثر مشاهدة",
+        "/movies.php" to "كل الأفلام",
+        "/all-series.php" to "كل المسلسلات",
         "/episodes.php" to "أحدث الحلقات",
-        "/movies.php" to "الأفلام"
+        "/category.php?cat=asian-series" to "مسلسلات آسيوية",
+        "/category.php?cat=asian-movies" to "أفلام آسيوية",
+        "/category.php?cat=indian-series" to "مسلسلات هندية",
+        "/category.php?cat=turkish-series25" to "مسلسلات تركية",
+        "/category.php?cat=arabic-series18" to "مسلسلات عربية",
+        "/category.php?cat=english-series7" to "مسلسلات أجنبية"
     )
     override val cardSelector = ".block-series, .pm-video, .pm-video-thumb, .pm-li-video, .item, article"
     override val searchPath: (String) -> String = { "/search.php?keywords=${URLEncoder.encode(it, "UTF-8")}" }
@@ -294,8 +302,11 @@ class AsiaShowProvider : AsianSiteProvider() {
     override var mainUrl = "https://asiashow.net"
     override var name = "AsiaShow"
     override val homeSections = listOf(
-        "/series/" to "المسلسلات الآسيوية",
-        "/episodes/" to "أحدث الحلقات"
+        "/series/" to "المسلسلات",
+        "/movies/" to "الأفلام",
+        "/أخر-الحلقات/" to "أحدث الحلقات",
+        "/genre/animation/" to "الأنمي",
+        "/genre/shows/" to "البرامج"
     )
     override val cardSelector = ".e-loop-item, .elementor-post, .ts-post, article, .post"
 
