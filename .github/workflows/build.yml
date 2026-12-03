@@ -29,10 +29,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout source
+      - name: Checkout stable source
         uses: actions/checkout@v4
         with:
-          path: src
+          ref: master
+          path: stable-src
+
+      - name: Checkout four new providers
+        uses: actions/checkout@v4
+        with:
+          ref: test/four-independent-providers
+          path: new-src
 
       - name: Checkout builds
         uses: actions/checkout@v4
@@ -60,24 +67,29 @@ jobs:
         with:
           gradle-version: '8.12'
 
-      - name: Build plugins
-        working-directory: src
+      - name: Build stable plugins
+        working-directory: stable-src
+        run: |
+          gradle --no-daemon make makePluginsJson
+          find . -type f -name '*.cs3' -exec cp {} "$GITHUB_WORKSPACE/builds/" \;
+          cp build/plugins.json "$GITHUB_WORKSPACE/builds/plugins-v4.json"
+
+      - name: Build four new providers
+        working-directory: new-src
         run: |
           gradle --no-daemon make makePluginsJson
           find . -type f -name '*.cs3' -exec cp {} "$GITHUB_WORKSPACE/builds/" \;
           cp build/plugins.json "$GITHUB_WORKSPACE/builds/plugins.json"
 
-
-      - name: Upload four independent providers and generated index
+      - name: Upload complete repository package
         uses: actions/upload-artifact@v4
         with:
-          name: Four-Asian-Providers-${{ github.run_number }}
+          name: All-Plugins-${{ github.run_number }}
           path: |
-            builds/Asia2TV.cs3
-            builds/FiveTV.cs3
-            builds/CimaLight.cs3
-            builds/AsiaShow.cs3
+            builds/*.cs3
             builds/plugins.json
+            builds/plugins-v4.json
+            builds/repo.json
           if-no-files-found: error
           retention-days: 30
 
