@@ -61,7 +61,7 @@ abstract class AsianSiteProvider : MainAPI() {
                 href.contains("/movie/", true) || href.contains("/movies/", true) || href.contains("movies.php", true) -> newMovieSearchResponse(title, href, TvType.Movie) { posterUrl = poster }
                 href.contains("/serie/", true) || href.contains("/series/", true) || href.contains("all-series.php", true) -> newTvSeriesSearchResponse(title, href, TvType.TvSeries) { posterUrl = poster }
                 href.contains("/anime/", true) -> newAnimeSearchResponse(title, href, TvType.Anime) { posterUrl = poster }
-                else -> newTvSeriesSearchResponse(title, href, TvType.AsianDrama) { posterUrl = poster }
+                else -> newTvSeriesSearchResponse(title, href, TvType.TvSeries) { posterUrl = poster }
             }
             output.putIfAbsent(href, response)
         }
@@ -149,7 +149,7 @@ abstract class AsianSiteProvider : MainAPI() {
             poster
         )
         if (episodes.isNotEmpty()) {
-            return newTvSeriesLoadResponse(title, url, TvType.AsianDrama, episodes) {
+            return newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes) {
                 posterUrl = poster
                 this.plot = plot
             }
@@ -224,7 +224,7 @@ class Asia2TVProvider : AsianSiteProvider() {
         val poster = pagePoster(doc)
         val plot = pagePlot(doc)
         val episodes = parseEpisodes(doc, "a[href*='/episode/']", poster)
-        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.AsianDrama, episodes) {
+        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, seriesUrl, TvType.TvSeries, episodes) {
             posterUrl = poster
             this.plot = plot
         }
@@ -270,7 +270,7 @@ class FiveTVProvider : AsianSiteProvider() {
         val plot = pagePlot(doc)
         val episodes = parseEpisodes(doc,
             ".ftv-series-episode-card[href], .ftv-episode-card[href], .ftv-episode-completion-item a[href], a[href*='/episode/']", poster)
-        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.AsianDrama, episodes) {
+        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes) {
             posterUrl = poster
             this.plot = plot
         }
@@ -335,7 +335,7 @@ class CimaLightAsianProvider : AsianSiteProvider() {
             val response = if (isMovie) {
                 newMovieSearchResponse(seriesTitle, href, TvType.Movie) { posterUrl = poster }
             } else {
-                newTvSeriesSearchResponse(seriesTitle, href, TvType.AsianDrama) { posterUrl = poster }
+                newTvSeriesSearchResponse(seriesTitle, href, TvType.TvSeries) { posterUrl = poster }
             }
             grouped.putIfAbsent(seriesTitle.lowercase(), response)
         }
@@ -354,7 +354,7 @@ class CimaLightAsianProvider : AsianSiteProvider() {
         val plot = pagePlot(doc)
         val episodes = parseEpisodes(doc,
             ".SeasonsBox a[href*='watch.php'], .serie_eps a[href*='watch.php'], .episodes a[href*='watch.php']", poster)
-        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.AsianDrama, episodes) {
+        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes) {
             posterUrl = poster
             this.plot = plot
         }
@@ -419,7 +419,7 @@ class AsiaShowProvider : AsianSiteProvider() {
         val plot = pagePlot(doc)
         val episodes = parseEpisodes(doc,
             "a[href*='/episodes/'], .etk-series-episodes a[href]", poster)
-        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.AsianDrama, episodes) {
+        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, seriesUrl, TvType.TvSeries, episodes) {
             posterUrl = poster
             this.plot = plot
         }
