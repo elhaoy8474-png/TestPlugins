@@ -14,6 +14,10 @@ abstract class AsianSiteProvider : MainAPI() {
     protected abstract val homeSections: List<Pair<String, String>>
     protected open val searchPath: (String) -> String = { "/?s=${URLEncoder.encode(it, "UTF-8")}" }
     protected open val cardSelector: String = "article, .post, .item, .movie, .film, .block, .entry"
+    protected open fun pageUrl(path: String, page: Int): String = if (page <= 1) fixUrl(path) else {
+        val separator = if (path.contains("?")) "&" else "?"
+        "${fixUrl(path)}${separator}page=$page"
+    }
 
     override var lang = "ar"
     override val hasMainPage = true
@@ -42,29 +46,27 @@ abstract class AsianSiteProvider : MainAPI() {
     protected fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> {
         val output = LinkedHashMap<String, SearchResponse>()
         document.select(cardSelector).forEach { card ->
-            val anchor = if (card.tagName() == "a") card else card.select("a[href]").firstOrNull()
-                ?: return@forEach
+            val anchor = if (card.tagName() == "a") card else card.select("a[href]").firstOrNull() ?: return@forEach
             val href = absolute(anchor) ?: return@forEach
             if (!href.startsWith("http") || href == mainUrl || href.contains("javascript:", true)) return@forEach
+            if (href.contains("/episode/", true) || href.contains("/episodes/", true) || href.contains("watch.php", true)) return@forEach
             val title = titleOf(card).ifBlank { titleOf(anchor) }
             if (title.length < 2) return@forEach
-            val isEpisode = href.contains("/episode", true) || href.contains("watch.php", true) ||
-                title.contains("الحلقة") || title.contains("episode", true)
-            val type = if (isEpisode) TvType.TvSeries else TvType.AsianDrama
-            val result = newTvSeriesSearchResponse(title, href, type) {
-                posterUrl = posterOf(card)
+            val poster = posterOf(card)
+            val response = when {
+                href.contains("/movie/", true) || href.contains("movies.php", true) -> newMovieSearchResponse(title, href, TvType.Movie) { posterUrl = poster }
+                href.contains("/serie/", true) || href.contains("/series/", true) || href.contains("all-series.php", true) -> newTvSeriesSearchResponse(title, href, TvType.AsianDrama) { posterUrl = poster }
+                href.contains("/anime/", true) -> newAnimeSearchResponse(title, href, TvType.Anime) { posterUrl = poster }
+                else -> newTvSeriesSearchResponse(title, href, TvType.AsianDrama) { posterUrl = poster }
             }
-            output.putIfAbsent(href, result)
+            output.putIfAbsent(href, response)
         }
         return output.values.toList()
     }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
         val path = request.data.ifBlank { homeSections.firstOrNull()?.first ?: "/" }
-        val target = if (page <= 1) fixUrl(path) else {
-            val sep = if (path.contains("?")) "&" else "?"
-            "${fixUrl(path)}${sep}page=$page"
-        }
+        val target = pageUrl(path, page)
         val response = app.get(target)
         if (response.code !in 200..299) return newHomePageResponse(emptyList())
         return newHomePageResponse(listOf(HomePageList(request.name, parseCards(response.document))))
@@ -120,7 +122,7 @@ abstract class AsianSiteProvider : MainAPI() {
         val episodes = parseEpisodes(
             doc,
             "a[href*=/episode], a[href*=/episodes/], a[href*=watch.php], " +
-                ".episodes a, .episode-list a, .ftv-series-episode-card, .etk-series-episodes a, .SeasonsBox a",
+                ".episodes a, .episode-list a, .ftv-series-episode-card, .ftv-episode-card, .etk-series-episodes a, .SeasonsBox a, .serie_eps a",
             poster
         )
         if (episodes.isNotEmpty()) {

@@ -14,6 +14,10 @@ abstract class AsianSiteProvider : MainAPI() {
     protected abstract val homeSections: List<Pair<String, String>>
     protected open val searchPath: (String) -> String = { "/?s=${URLEncoder.encode(it, "UTF-8")}" }
     protected open val cardSelector: String = "article, .post, .item, .movie, .film, .block, .entry"
+    protected open fun pageUrl(path: String, page: Int): String = if (page <= 1) fixUrl(path) else {
+        val separator = if (path.contains("?")) "&" else "?"
+        "${fixUrl(path)}${separator}page=$page"
+    }
 
     override var lang = "ar"
     override val hasMainPage = true
@@ -42,29 +46,27 @@ abstract class AsianSiteProvider : MainAPI() {
     protected fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> {
         val output = LinkedHashMap<String, SearchResponse>()
         document.select(cardSelector).forEach { card ->
-            val anchor = if (card.tagName() == "a") card else card.select("a[href]").firstOrNull()
-                ?: return@forEach
+            val anchor = if (card.tagName() == "a") card else card.select("a[href]").firstOrNull() ?: return@forEach
             val href = absolute(anchor) ?: return@forEach
             if (!href.startsWith("http") || href == mainUrl || href.contains("javascript:", true)) return@forEach
+            if (href.contains("/episode/", true) || href.contains("/episodes/", true) || href.contains("watch.php", true)) return@forEach
             val title = titleOf(card).ifBlank { titleOf(anchor) }
             if (title.length < 2) return@forEach
-            val isEpisode = href.contains("/episode", true) || href.contains("watch.php", true) ||
-                title.contains("الحلقة") || title.contains("episode", true)
-            val type = if (isEpisode) TvType.TvSeries else TvType.AsianDrama
-            val result = newTvSeriesSearchResponse(title, href, type) {
-                posterUrl = posterOf(card)
+            val poster = posterOf(card)
+            val response = when {
+                href.contains("/movie/", true) || href.contains("movies.php", true) -> newMovieSearchResponse(title, href, TvType.Movie) { posterUrl = poster }
+                href.contains("/serie/", true) || href.contains("/series/", true) || href.contains("all-series.php", true) -> newTvSeriesSearchResponse(title, href, TvType.AsianDrama) { posterUrl = poster }
+                href.contains("/anime/", true) -> newAnimeSearchResponse(title, href, TvType.Anime) { posterUrl = poster }
+                else -> newTvSeriesSearchResponse(title, href, TvType.AsianDrama) { posterUrl = poster }
             }
-            output.putIfAbsent(href, result)
+            output.putIfAbsent(href, response)
         }
         return output.values.toList()
     }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
         val path = request.data.ifBlank { homeSections.firstOrNull()?.first ?: "/" }
-        val target = if (page <= 1) fixUrl(path) else {
-            val sep = if (path.contains("?")) "&" else "?"
-            "${fixUrl(path)}${sep}page=$page"
-        }
+        val target = pageUrl(path, page)
         val response = app.get(target)
         if (response.code !in 200..299) return newHomePageResponse(emptyList())
         return newHomePageResponse(listOf(HomePageList(request.name, parseCards(response.document))))
@@ -120,7 +122,7 @@ abstract class AsianSiteProvider : MainAPI() {
         val episodes = parseEpisodes(
             doc,
             "a[href*=/episode], a[href*=/episodes/], a[href*=watch.php], " +
-                ".episodes a, .episode-list a, .ftv-series-episode-card, .etk-series-episodes a, .SeasonsBox a",
+                ".episodes a, .episode-list a, .ftv-series-episode-card, .ftv-episode-card, .etk-series-episodes a, .SeasonsBox a, .serie_eps a",
             poster
         )
         if (episodes.isNotEmpty()) {
@@ -219,10 +221,12 @@ class FiveTVProvider : AsianSiteProvider() {
     override var name = "FiveTV"
     override val homeSections = listOf(
         "/" to "الرئيسية",
-        "/category/اسيوي/" to "المسلسلات الآسيوية",
-        "/series/" to "المسلسلات",
-        "/movies/" to "الأفلام",
-        "/latest-episodes/" to "آخر الحلقات"
+        "/latest-episodes/" to "آخر الحلقات",
+        "/new-rows/" to "آخر الإضافات",
+        "/latest-series/" to "آخر الدراما",
+        "/latest-movies/" to "آخر الأفلام",
+        "/discover/" to "اكتشف",
+        "/schedule/" to "جدول العرض"
     )
     override val cardSelector = ".ftv-content-card, .ftv-series-card, .ftv-movie-card, article, .post"
 
@@ -234,7 +238,7 @@ class FiveTVProvider : AsianSiteProvider() {
         val poster = pagePoster(doc)
         val plot = pagePlot(doc)
         val episodes = parseEpisodes(doc,
-            ".ftv-series-episode-card[href], .ftv-episode-completion-item a[href], a[href*='/episode/']", poster)
+            ".ftv-series-episode-card[href], .ftv-episode-card[href], .ftv-episode-completion-item a[href], a[href*='/episode/']", poster)
         if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.AsianDrama, episodes) {
             posterUrl = poster
             this.plot = plot
@@ -250,10 +254,21 @@ class CimaLightAsianProvider : AsianSiteProvider() {
     override var mainUrl = "https://e.cimalight.co"
     override var name = "CimaLight آسيوي"
     override val homeSections = listOf(
-        "/category.php?cat=asian-series" to "مسلسلات آسيوية",
+        "/newvideos.php" to "الجديد",
+        "/topvideos.php" to "الأكثر مشاهدة",
+        "/movies.php" to "أحدث الأفلام",
         "/all-series.php" to "أحدث المسلسلات",
         "/episodes.php" to "أحدث الحلقات",
-        "/movies.php" to "الأفلام"
+        "/category.php?cat=asian-movies" to "أفلام آسيوية",
+        "/category.php?cat=asian-series" to "مسلسلات آسيوية",
+        "/category.php?cat=koryan-series" to "مسلسلات كورية",
+        "/category.php?cat=indian-series" to "مسلسلات هندية",
+        "/category.php?cat=arabic-series18" to "مسلسلات عربية",
+        "/category.php?cat=turkish-series25" to "مسلسلات تركية",
+        "/category.php?cat=english-series7" to "مسلسلات أجنبية",
+        "/category.php?cat=anime3" to "أنمي",
+        "/category.php?cat=tv-shows" to "برامج",
+        "/category.php?cat=masrahiyat" to "مسرحيات"
     )
     override val cardSelector = ".block-series, .pm-video, .pm-video-thumb, .pm-li-video, .item, article"
     override val searchPath: (String) -> String = { "/search.php?keywords=${URLEncoder.encode(it, "UTF-8")}" }
@@ -294,7 +309,7 @@ class AsiaShowProvider : AsianSiteProvider() {
     override var mainUrl = "https://asiashow.net"
     override var name = "AsiaShow"
     override val homeSections = listOf(
-        "/series/" to "المسلسلات الآسيوية",
+        "/series/" to "المسلسلات",
         "/episodes/" to "أحدث الحلقات"
     )
     override val cardSelector = ".e-loop-item, .elementor-post, .ts-post, article, .post"
