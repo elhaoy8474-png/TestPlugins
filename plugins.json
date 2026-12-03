@@ -67,10 +67,10 @@
     },
     {
         "iconUrl": "https://5tv.rest/favicon.ico",
-        "fileHash": "sha256-f6a205579b4420108ae1ed813f8fe8ea56630921ece8f254d4b10bbc1562e00c",
+        "fileHash": "sha256-86bcbf8ccff6c1d2ed1e4257fc9ee12caa0dfa0986433eaf8d2c6cffa2a29834",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-        "fileSize": 31510,
+        "fileSize": 33437,
         "status": 1,
         "language": "ar",
         "authors": [
