@@ -8,7 +8,7 @@ import java.net.URLEncoder
 import java.net.URLDecoder
 
 /**
- * Site-specific public HTML parsers for the four Asian catalogues.
+ * Site-specific public HTML parsers and playback resolvers for the four Asian catalogues.
  * No login, VIP, CAPTCHA, DRM or other access-control bypass is attempted.
  */
 abstract class AsianSiteProvider : MainAPI() {
