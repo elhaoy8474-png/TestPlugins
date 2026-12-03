@@ -21,7 +21,7 @@ abstract class AsianSiteProvider : MainAPI() {
 
     override var lang = "ar"
     override val hasMainPage = true
-    override val supportedTypes = setOf(TvType.TvSeries, TvType.Movie, TvType.Anime, TvType.AsianDrama)
+    override val supportedTypes = setOf(TvType.TvSeries, TvType.Movie, TvType.Anime)
     override val mainPage get() = mainPageOf(
         *homeSections.map { (path, title) -> "$mainUrl$path" to title }.toTypedArray()
     )
@@ -54,8 +54,8 @@ abstract class AsianSiteProvider : MainAPI() {
             if (title.length < 2) return@forEach
             val poster = posterOf(card)
             val response = when {
-                href.contains("/movie/", true) || href.contains("movies.php", true) -> newMovieSearchResponse(title, href, TvType.Movie) { posterUrl = poster }
-                href.contains("/serie/", true) || href.contains("/series/", true) || href.contains("all-series.php", true) -> newTvSeriesSearchResponse(title, href, TvType.AsianDrama) { posterUrl = poster }
+                href.contains("/movie/", true) || href.contains("/movies/", true) || href.contains("movies.php", true) -> newMovieSearchResponse(title, href, TvType.Movie) { posterUrl = poster }
+                href.contains("/serie/", true) || href.contains("/series/", true) || href.contains("all-series.php", true) -> newTvSeriesSearchResponse(title, href, TvType.TvSeries) { posterUrl = poster }
                 href.contains("/anime/", true) -> newAnimeSearchResponse(title, href, TvType.Anime) { posterUrl = poster }
                 else -> newTvSeriesSearchResponse(title, href, TvType.AsianDrama) { posterUrl = poster }
             }
@@ -100,7 +100,7 @@ abstract class AsianSiteProvider : MainAPI() {
             val seasonNode = a.parents().firstOrNull {
                 it.hasAttr("data-season-panel") || it.hasAttr("data-season") ||
                     it.id().startsWith("Season", true) || it.hasClass("season-panel") ||
-                    it.hasClass("season") || it.hasClass("ftv-season-panel")
+                    it.hasClass("season") || it.hasClass("SeasonsBox") || it.hasClass("ftv-season-panel")
             }
             val seasonRaw = seasonNode?.attr("data-season-panel")?.ifBlank {
                 seasonNode.attr("data-season")
@@ -150,6 +150,7 @@ abstract class AsianSiteProvider : MainAPI() {
                 this.plot = plot
             }
         }
+        if (url.contains("/episode/", true)) return null
         return newMovieLoadResponse(title, url, TvType.Movie, url) {
             posterUrl = poster
             this.plot = plot
@@ -215,7 +216,19 @@ class Asia2TVProvider : AsianSiteProvider() {
     override suspend fun load(url: String): LoadResponse? {
         val response = app.get(url)
         if (response.code !in 200..299) return null
-        val doc = response.document
+        var doc = response.document
+        var seriesUrl = url
+        // New-episodes listings point to /episode/{id}; CloudStream must load
+        // the parent /serie/{id} catalogue page so every available episode appears.
+        if (url.contains("/episode/", true)) {
+            val parent = doc.select("a[href*='/serie/']").firstOrNull()?.let { absolute(it) }
+            if (!parent.isNullOrBlank()) {
+                val seriesResponse = app.get(parent)
+                if (seriesResponse.code !in 200..299) return null
+                doc = seriesResponse.document
+                seriesUrl = parent
+            }
+        }
         val title = pageTitle(doc)
         val poster = pagePoster(doc)
         val plot = pagePlot(doc)

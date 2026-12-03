@@ -22,7 +22,7 @@ abstract class AsianSiteProvider : MainAPI() {
 
     override var lang = "ar"
     override val hasMainPage = true
-    override val supportedTypes = setOf(TvType.TvSeries, TvType.Movie, TvType.Anime, TvType.AsianDrama)
+    override val supportedTypes = setOf(TvType.TvSeries, TvType.Movie, TvType.Anime)
     override val mainPage get() = mainPageOf(
         *homeSections.map { (path, title) -> "$mainUrl$path" to title }.toTypedArray()
     )
@@ -55,8 +55,8 @@ abstract class AsianSiteProvider : MainAPI() {
             if (title.length < 2) return@forEach
             val poster = posterOf(card)
             val response = when {
-                href.contains("/movie/", true) || href.contains("movies.php", true) -> newMovieSearchResponse(title, href, TvType.Movie) { posterUrl = poster }
-                href.contains("/serie/", true) || href.contains("/series/", true) || href.contains("all-series.php", true) -> newTvSeriesSearchResponse(title, href, TvType.AsianDrama) { posterUrl = poster }
+                href.contains("/movie/", true) || href.contains("/movies/", true) || href.contains("movies.php", true) -> newMovieSearchResponse(title, href, TvType.Movie) { posterUrl = poster }
+                href.contains("/serie/", true) || href.contains("/series/", true) || href.contains("all-series.php", true) -> newTvSeriesSearchResponse(title, href, TvType.TvSeries) { posterUrl = poster }
                 href.contains("/anime/", true) -> newAnimeSearchResponse(title, href, TvType.Anime) { posterUrl = poster }
                 else -> newTvSeriesSearchResponse(title, href, TvType.AsianDrama) { posterUrl = poster }
             }
@@ -101,7 +101,7 @@ abstract class AsianSiteProvider : MainAPI() {
             val seasonNode = a.parents().firstOrNull {
                 it.hasAttr("data-season-panel") || it.hasAttr("data-season") ||
                     it.id().startsWith("Season", true) || it.hasClass("season-panel") ||
-                    it.hasClass("season") || it.hasClass("ftv-season-panel")
+                    it.hasClass("season") || it.hasClass("SeasonsBox") || it.hasClass("ftv-season-panel")
             }
             val seasonRaw = seasonNode?.attr("data-season-panel")?.ifBlank {
                 seasonNode.attr("data-season")
