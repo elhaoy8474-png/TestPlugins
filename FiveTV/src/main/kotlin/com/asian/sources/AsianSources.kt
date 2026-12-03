@@ -90,9 +90,9 @@ abstract class AsianSiteProvider : MainAPI() {
                 else -> ch
             }
         }.joinToString("")
-        val explicit = Regex("(?:episode|ep|الحلقة)\\s*0*(\\d+)", RegexOption.IGNORE_CASE)
+        val explicit = Regex("(?:episode|ep|الحلقة)\s*0*(\\d+)", RegexOption.IGNORE_CASE)
             .find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
-        return explicit ?: Regex("(?:^|\\D)(\\d+)\\s*$").find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        return explicit ?: Regex("(?:^|\\D)(\\d+)\s*$").find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
     }
 
     protected fun parseEpisodes(doc: org.jsoup.nodes.Document, selectors: String, poster: String?): List<Episode> {
@@ -225,12 +225,12 @@ abstract class AsianSiteProvider : MainAPI() {
             }
         }
         // Player configurations are frequently embedded in script blocks rather than DOM attributes.
-        val mediaValue = Regex("""(?i)(?:file|source|src|url|hls|video_url|embed_url)\\s*["']?\\s*[:=]\\s*["']([^"'<> ]+)["']""")
+        val mediaValue = Regex("""(?i)(?:file|source|src|url|hls|video_url|embed_url)\s*["']?\s*[:=]\s*["']([^"'<> ]+)["']""")
         doc.select("script").forEach { script ->
             mediaValue.findAll(script.data() + script.html()).forEach { match ->
                 decodeCandidate(match.groupValues[1])?.let { targets.add(it) }
             }
-            Regex("""(?i)atob\\(["']([^"']+)["']\\)""").findAll(script.data() + script.html()).forEach { match ->
+            Regex("""(?i)atob\(["']([^"']+)["']\)""").findAll(script.data() + script.html()).forEach { match ->
                 decodeCandidate(match.groupValues[1])?.let { targets.add(it) }
             }
         }
