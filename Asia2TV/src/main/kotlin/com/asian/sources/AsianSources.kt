@@ -395,7 +395,7 @@ class Asia2TVProvider : AsianSiteProvider() {
         var doc = response.document
         var seriesUrl = url
         if (doc.selectFirst(".single-episode") != null) {
-            val parent = doc.selectFirst("a.drama-name[href]")?.let { absolute(it) }
+            val parent: String = doc.selectFirst("a.drama-name[href]")?.let { absolute(it) }
                 ?: return null
             val seriesResponse = app.get(parent, referer = MIRROR_URL)
             if (seriesResponse.code !in 200..299) return null
@@ -550,7 +550,7 @@ class Asia2TVProvider : AsianSiteProvider() {
             val matching = parseMirrorEpisodes(seriesDoc, pagePoster(seriesDoc))
             val episode = matching.firstOrNull { it.episode == primaryEpisodeNumber }
                 ?: matching.firstOrNull {
-                    it.name.trim().equals(pageTitle(primaryDoc).trim(), ignoreCase = true)
+                    (it.name ?: "").trim().equals(pageTitle(primaryDoc).trim(), ignoreCase = true)
                 }
             if (episode != null) return episode.data
         }
