@@ -391,6 +391,20 @@ class AsiaShowProvider : AsianSiteProvider() {
 
     override val cardSelector = ".e-loop-item, .elementor-post, .ts-post, article, .post"
 
+    override fun parseCards(
+        document: org.jsoup.nodes.Document,
+        sectionPath: String
+    ): List<SearchResponse> {
+        val items = super.parseCards(document)
+        if (!sectionPath.contains("animation", true)) return items
+        return items.map { item ->
+            if (item.url.contains("/movies/", true)) item
+            else newAnimeSearchResponse(item.name, item.url, TvType.Anime) {
+                posterUrl = item.posterUrl
+            }
+        }
+    }
+
     override suspend fun load(url: String): LoadResponse? {
         val response = app.get(url)
         if (response.code !in 200..299) return null
