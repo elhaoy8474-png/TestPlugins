@@ -43,7 +43,7 @@ abstract class AsianSiteProvider : MainAPI() {
         val image = absolute(img, "src") ?: absolute(img, "data-src") ?: absolute(img, "data-lazy-src")
         if (image != null) return image
         val style = element.selectFirst("[style*=background-image]")?.attr("style").orEmpty()
-        val imageUrl = Regex("""url\\(['"]?(.*?)['"]?\\)""").find(style)?.groupValues?.getOrNull(1)
+        val imageUrl = style.substringAfter("url(", "").substringBefore(")").trim(''', '"')
         return imageUrl?.let { fixUrlNull(it) }
     }
 
@@ -281,16 +281,29 @@ class CimaLightAsianProvider : AsianSiteProvider() {
         "/movies.php" to "أحدث الأفلام",
         "/all-series.php" to "أحدث المسلسلات",
         "/episodes.php" to "أحدث الحلقات",
+        "/category.php?cat=masrahiyat" to "مسرحيات",
+        "/category.php?cat=online-movies3" to "الأفلام",
+        "/category.php?cat=arabic-movies10" to "أفلام عربية",
+        "/category.php?cat=english-movies2" to "أفلام أجنبية",
+        "/category.php?cat=indian-movies1" to "أفلام هندية",
+        "/category.php?cat=turkish-movies" to "أفلام تركية",
         "/category.php?cat=asian-movies" to "أفلام آسيوية",
-        "/category.php?cat=asian-series" to "مسلسلات آسيوية",
+        "/category.php?cat=anime-movies1" to "أفلام أنمي",
+        "/category.php?cat=cimalight4" to "مسلسلات وبرامج",
         "/category.php?cat=koryan-series" to "مسلسلات كورية",
-        "/category.php?cat=indian-series" to "مسلسلات هندية",
-        "/category.php?cat=arabic-series18" to "مسلسلات عربية",
+        "/category.php?cat=asian-series" to "مسلسلات آسيوية",
         "/category.php?cat=turkish-series25" to "مسلسلات تركية",
+        "/category.php?cat=indian-series" to "مسلسلات هندية",
+        "/category.php?cat=hindi-series" to "مسلسلات هندية إضافية",
+        "/category.php?cat=arabic-series18" to "مسلسلات عربية",
+        "/category.php?cat=arabic-serie" to "مسلسلات مصرية",
         "/category.php?cat=english-series7" to "مسلسلات أجنبية",
-        "/category.php?cat=anime3" to "أنمي",
-        "/category.php?cat=tv-shows" to "برامج",
-        "/category.php?cat=masrahiyat" to "مسرحيات"
+        "/category.php?cat=tv-shows" to "برامج تلفزيونية",
+        "/category.php?cat=anime3" to "أنمي وكرتون",
+        "/category.php?cat=ramadan-series" to "مسلسلات رمضان",
+        "/category.php?cat=tv-channels" to "قنوات فضائية",
+        "/category.php?cat=modblj-series" to "مسلسلات مدبلجة",
+        "/category.php?cat=download-full-series15" to "مسلسلات كاملة للتحميل"
     )
     override val cardSelector = ".block-series, .pm-video, .pm-video-thumb, .pm-li-video, .item, article"
     override val searchPath: (String) -> String = { "/search.php?keywords=${URLEncoder.encode(it, "UTF-8")}" }
