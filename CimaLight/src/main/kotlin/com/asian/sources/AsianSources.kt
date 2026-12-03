@@ -40,7 +40,11 @@ abstract class AsianSiteProvider : MainAPI() {
 
     protected fun posterOf(element: Element): String? {
         val img = element.selectFirst("img")
-        return absolute(img, "src") ?: absolute(img, "data-src") ?: absolute(img, "data-lazy-src")
+        val image = absolute(img, "src") ?: absolute(img, "data-src") ?: absolute(img, "data-lazy-src")
+        if (image != null) return image
+        val style = element.selectFirst("[style*=background-image]")?.attr("style").orEmpty()
+        val imageUrl = Regex("""url\\(['"]?(.*?)['"]?\\)""").find(style)?.groupValues?.getOrNull(1)
+        return imageUrl?.let { fixUrlNull(it) }
     }
 
     protected open fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> {
@@ -293,7 +297,7 @@ class CimaLightAsianProvider : AsianSiteProvider() {
 
     override fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> {
         val grouped = LinkedHashMap<String, SearchResponse>()
-        document.select(".pm-video-thumb, .pm-video, .pm-li-video").forEach { card ->
+        document.select(".block-post, .pm-video-thumb, .pm-video, .pm-li-video").forEach { card ->
             val anchor = card.selectFirst("a[href*='watch.php']") ?: return@forEach
             val href = absolute(anchor) ?: return@forEach
             val rawTitle = anchor.attr("title").ifBlank {

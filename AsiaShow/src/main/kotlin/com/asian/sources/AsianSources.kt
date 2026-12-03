@@ -3,7 +3,9 @@ package com.asian.sources
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.loadExtractor
+import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
+import org.json.JSONObject
 import java.net.URLEncoder
 
 /**
@@ -343,8 +345,17 @@ class AsiaShowProvider : AsianSiteProvider() {
         val title = pageTitle(doc)
         val poster = pagePoster(doc)
         val plot = pagePlot(doc)
-        val episodes = parseEpisodes(doc,
-            "a[href*='/episodes/'], .etk-series-episodes a[href]", poster)
+        val endpoint = doc.selectFirst(".etk-series-episodes[data-endpoint]")?.attr("data-endpoint")
+        val dynamicEpisodes = if (!endpoint.isNullOrBlank()) runCatching {
+            val payload = app.get(fixUrl(endpoint)).text
+            val html = JSONObject(payload).optString("html")
+            if (html.isBlank()) emptyList() else parseEpisodes(
+                Jsoup.parse(html), "a[href*='/episodes/']", poster
+            )
+        }.getOrDefault(emptyList()) else emptyList()
+        val episodes = dynamicEpisodes.ifEmpty {
+            parseEpisodes(doc, "a[href*='/episodes/'], .etk-series-episodes a[href]", poster)
+        }
         if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.AsianDrama, episodes) {
             posterUrl = poster
             this.plot = plot

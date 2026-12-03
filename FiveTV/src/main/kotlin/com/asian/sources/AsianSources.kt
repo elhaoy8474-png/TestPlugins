@@ -5,6 +5,7 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.loadExtractor
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
+import java.net.URLDecoder
 
 /**
  * Site-specific public HTML parsers for the four Asian catalogues.
@@ -246,21 +247,55 @@ class FiveTVProvider : AsianSiteProvider() {
         "/discover/" to "اكتشف",
         "/schedule/" to "جدول العرض"
     )
-    override val cardSelector = ".ftv-content-card, .ftv-series-card, .ftv-movie-card, article, .post"
+    override val cardSelector = ".ftv-content-card, .ftv-series-card, .ftv-movie-card, .ftv-episode-card, article, .post"
+    override fun pageUrl(path: String, page: Int): String =
+        if (page <= 1) fixUrl(path) else fixUrl(path).trimEnd('/') + "/page/$page/"
+
+    override fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> {
+        val results = LinkedHashMap<String, SearchResponse>()
+        super.parseCards(document).forEach { results.putIfAbsent(it.url, it) }
+        document.select("a.ftv-episode-card[href], .ftv-episode-completion-item a[href], a[href*='/episode/']").forEach { anchor ->
+            val href = absolute(anchor) ?: return@forEach
+            val slug = href.substringAfter("/episode/").substringBeforeLast('/')
+                .replace(Regex("-\\d+x\\d+$"), "")
+            val seriesTitle = runCatching { URLDecoder.decode(slug, "UTF-8").replace('-', ' ') }
+                .getOrDefault(anchor.text().trim()).trim()
+            if (seriesTitle.length < 2) return@forEach
+            val poster = anchor.parents().firstOrNull { it.hasClass("ftv-episode-completion-item") }
+                ?.let { posterOf(it) }
+            results.putIfAbsent(href, newTvSeriesSearchResponse(seriesTitle, href, TvType.AsianDrama) {
+                posterUrl = poster
+            })
+        }
+        return results.values.toList()
+    }
 
     override suspend fun load(url: String): LoadResponse? {
         val response = app.get(url)
         if (response.code !in 200..299) return null
-        val doc = response.document
+        var doc = response.document
+        var seriesUrl = url
+        if (url.contains("/episode/", true)) {
+            seriesUrl = doc.selectFirst("a[href*='/series/']")?.let { absolute(it) } ?: url
+            if (seriesUrl != url) {
+                val seriesResponse = app.get(seriesUrl)
+                if (seriesResponse.code !in 200..299) return null
+                doc = seriesResponse.document
+            }
+        }
         val title = pageTitle(doc)
         val poster = pagePoster(doc)
         val plot = pagePlot(doc)
-        val episodes = parseEpisodes(doc,
-            ".ftv-series-episode-card[href], .ftv-episode-card[href], .ftv-episode-completion-item a[href], a[href*='/episode/']", poster)
-        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.AsianDrama, episodes) {
+        val episodes = parseEpisodes(
+            doc,
+            ".ftv-series-episode-card[href], .ftv-episode-card[href], .ftv-episode-completion-item a[href], a[href*='/episode/']",
+            poster
+        )
+        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, seriesUrl, TvType.AsianDrama, episodes) {
             posterUrl = poster
             this.plot = plot
         }
+        if (url.contains("/episode/", true)) return null
         return newMovieLoadResponse(title, url, TvType.Movie, url) {
             posterUrl = poster
             this.plot = plot
