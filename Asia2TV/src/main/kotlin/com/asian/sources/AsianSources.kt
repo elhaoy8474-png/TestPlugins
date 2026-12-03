@@ -243,7 +243,7 @@ class Asia2TVProvider : AsianSiteProvider() {
 
     /**
      * Asia2TV's current catalog is not a WordPress-style post list.
-     * Each work is a direct /serie/{id} or /movie/{id} anchor. Parsing
+     * Each work is a direct /serie/{id} or /movie/{id} anchor; only these canonical routes are emitted. Parsing
      * generic article wrappers caused the first nested link/title to be
      * reused for several cards and silently classified unknown URLs as series.
      */
