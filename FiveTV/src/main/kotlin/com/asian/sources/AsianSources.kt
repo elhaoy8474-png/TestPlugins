@@ -359,7 +359,7 @@ class FiveTVProvider : AsianSiteProvider() {
         if (response.code !in 200..299) return false
         val doc = response.document
         val servers = LinkedHashSet<String>()
-        doc.select(".ftv-media-servers [data-server-url], .ftv-media-servers a[href], .ftv-media-servers iframe[src]")
+        doc.select("[data-server-url], .ftv-media-servers a[href], .ftv-media-servers iframe[src]")
             .filter { !it.hasAttr("data-server-vip") || it.attr("data-server-vip") == "0" }
             .forEach { element ->
                 val candidate = element.attr("data-server-url")

@@ -373,8 +373,8 @@ class CimaLightAsianProvider : AsianSiteProvider() {
             val poster = posterOf(card)
             val isMovie = forceMovie || rawTitle.contains("فيلم", true) || rawTitle.contains("movie", true)
             val response = when {
-                forceAnime -> newAnimeSearchResponse(seriesTitle, href, TvType.Anime) { posterUrl = poster }
                 isMovie -> newMovieSearchResponse(seriesTitle, href, TvType.Movie) { posterUrl = poster }
+                forceAnime -> newAnimeSearchResponse(seriesTitle, href, TvType.Anime) { posterUrl = poster }
                 else -> newTvSeriesSearchResponse(seriesTitle, href, TvType.TvSeries) { posterUrl = poster }
             }
             grouped.putIfAbsent(seriesTitle.lowercase(), response)
@@ -425,8 +425,8 @@ class CimaLightAsianProvider : AsianSiteProvider() {
                     else -> absolute(element, "href")
                 }
                 if (!candidate.isNullOrBlank() && candidate.startsWith("http") &&
-                    !candidate.contains("cimalight.co") && !candidate.contains("facebook.com") &&
-                    !candidate.contains("twitter.com")) targets.add(candidate)
+                    !candidate.contains("cimalight.co") && !candidate.contains("elif.news") &&
+                    !candidate.contains("facebook.com") && !candidate.contains("twitter.com")) targets.add(candidate)
             }
         var found = false
         for (target in targets) {

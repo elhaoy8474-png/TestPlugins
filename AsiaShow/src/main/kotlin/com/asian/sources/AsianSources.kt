@@ -421,7 +421,7 @@ class AsiaShowProvider : AsianSiteProvider() {
             val season = if (showAllSeasons) "" else explorer?.attr("data-season").orEmpty()
             for (page in 1..50) {
                 val target = endpoint + (if (endpoint.contains("?")) "&" else "?") +
-                    "page=$page&order=desc" + if (season.isNotBlank()) "&season=$season" else ""
+                    "page=$page&limit=$limit&order=desc" + if (season.isNotBlank()) "&season=$season" else ""
                 val api = runCatching { app.get(target, referer = url) }.getOrNull() ?: break
                 if (api.code !in 200..299) break
                 val markup = runCatching { JSONObject(api.text).optString("html") }.getOrNull().orEmpty()
@@ -431,7 +431,9 @@ class AsiaShowProvider : AsianSiteProvider() {
                 val previousCount = episodeMap.size
                 val found = parseEpisodes(pageDoc, ".etk-card-link[href], a[href*='/episodes/']", poster)
                 found.forEach { episodeMap.putIfAbsent(it.data, it) }
-                if (episodeMap.size == previousCount || found.size < limit) break
+                val more = runCatching { JSONObject(api.text).optBoolean("more", found.size >= limit) }
+                    .getOrDefault(found.size >= limit)
+                if (episodeMap.size == previousCount || !more) break
             }
         }
         val episodes = episodeMap.values.toList()
