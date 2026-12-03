@@ -285,7 +285,11 @@ class FiveTVProvider : AsianSiteProvider() {
         var doc = response.document
         var seriesUrl = url
         if (url.contains("/episode/", true)) {
-            seriesUrl = doc.selectFirst("a[href*='/series/']")?.let { absolute(it) } ?: url
+            val seriesAnchor = doc.select("a[href*='/series/']").firstOrNull()
+            if (seriesAnchor != null) {
+                val resolvedSeriesUrl: String? = absolute(seriesAnchor)
+                if (resolvedSeriesUrl != null) seriesUrl = resolvedSeriesUrl
+            }
             if (seriesUrl != url) {
                 val seriesResponse = app.get(seriesUrl)
                 if (seriesResponse.code !in 200..299) return null
