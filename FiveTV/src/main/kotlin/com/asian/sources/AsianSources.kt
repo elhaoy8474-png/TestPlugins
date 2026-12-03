@@ -193,10 +193,14 @@ abstract class AsianSiteProvider : MainAPI() {
             val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
             String(java.util.Base64.getDecoder().decode(padded), Charsets.UTF_8)
         }.getOrNull()
-        if (!base64.isNullOrBlank()) choices.add(base64)
+        if (!base64.isNullOrBlank()) {
+            choices.add(base64)
+            Regex("""https?://[^"'\\s<>]+""", RegexOption.IGNORE_CASE)
+                .find(base64)?.value?.let { choices.add(it) }
+        }
         return choices.firstOrNull { candidate ->
             candidate.startsWith("https://", true) || candidate.startsWith("http://", true)
-        }?.let { fixUrlNull(it) }
+        }?.let { fixUrlNull(it.trimEnd(')', ';', ',')) }
     }
 
     protected suspend fun extractPublicLinks(
@@ -302,7 +306,9 @@ class Asia2TVProvider : AsianSiteProvider() {
     ): Boolean {
         // Asia2TV's inspected episode/movie pages redirect playback to login/VIP.
         // Do not mistake trailer or promotional media for the requested full episode.
-        val doc = app.get(data).document
+        val response = app.get(data, referer = mainUrl)
+        if (response.code !in 200..299) return false
+        val doc = response.document
         if (doc.select("a.c-watch-entry[href*=/login]").isNotEmpty()) return false
         return extractPublicLinks(data, subtitleCallback, callback)
     }
