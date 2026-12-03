@@ -211,7 +211,7 @@ class Asia2TVProvider : AsianSiteProvider() {
     override var name = "Asia2TV"
     override val homeSections = listOf(
         "/newepisode" to "الحلقات الجديدة",
-        "/#cinema" to "أحدث الأعمال",
+        "/series" to "المسلسلات",
         "/catalog" to "دليل الأعمال"
     )
     override val cardSelector = ".c-work-card, .c-catalog-card, .c-episode-card, article, a[href*='/catalog/'], a[href*='/episode/']"
@@ -418,6 +418,12 @@ class AsiaShowProvider : AsianSiteProvider() {
         "/series/" to "المسلسلات",
         "/episodes/" to "أحدث الحلقات"
     )
+    override fun pageUrl(path: String, page: Int): String {
+        if (page <= 1) return fixUrl(path)
+        val base = fixUrl(path).trimEnd('/')
+        return if (base.contains("?")) "$base&paged=$page" else "$base/page/$page/"
+    }
+
     override val cardSelector = ".e-loop-item, .elementor-post, .ts-post, article, .post"
 
     override suspend fun load(url: String): LoadResponse? {
