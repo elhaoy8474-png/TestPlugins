@@ -6,12 +6,17 @@ concurrency:
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - master
+      - main
   push:
     branches:
       - master
       - main
       - dramabox-diagnostic-v4
       - feature/faselhd-provider
+      - feature/asia2tv-playback-reliability
     paths-ignore:
       - '*.md'
 
@@ -53,7 +58,7 @@ jobs:
         working-directory: src
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon make makePluginsJson
+          ./gradlew --no-daemon :AsianSources:testDebugUnitTest make makePluginsJson
           find . -type f -name '*.cs3' -exec cp {} "$GITHUB_WORKSPACE/builds/" \;
           cp build/plugins.json "$GITHUB_WORKSPACE/builds/plugins.json"
 
@@ -155,6 +160,7 @@ jobs:
           retention-days: 30
 
       - name: Publish builds
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         working-directory: builds
         run: |
           set -e
