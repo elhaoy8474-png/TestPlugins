@@ -1,0 +1,525 @@
+package com.asian.sources
+
+import com.lagradost.cloudstream3.*
+import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.loadExtractor
+import org.jsoup.nodes.Element
+import java.net.URLEncoder
+
+/**
+ * Site-specific public HTML parsers for the four Asian catalogues.
+ * No login, VIP, CAPTCHA, DRM or other access-control bypass is attempted.
+ */
+abstract class AsianSiteProvider : MainAPI() {
+    protected abstract val homeSections: List<Pair<String, String>>
+    protected open val searchPath: (String) -> String = { "/?s=${URLEncoder.encode(it, "UTF-8")}" }
+    protected open val cardSelector: String = "article, .post, .item, .movie, .film, .block, .entry"
+    protected open fun pageUrl(path: String, page: Int): String = if (page <= 1) fixUrl(path) else {
+        val separator = if (path.contains("?")) "&" else "?"
+        "${fixUrl(path)}${separator}page=$page"
+    }
+
+    override var lang = "ar"
+    override val hasMainPage = true
+    override val supportedTypes = setOf(TvType.TvSeries, TvType.Movie, TvType.Anime)
+    override val mainPage get() = mainPageOf(
+        *homeSections.map { (path, title) -> "$mainUrl$path" to title }.toTypedArray()
+    )
+
+    protected fun absolute(element: Element?, attribute: String = "href"): String? {
+        if (element == null) return null
+        val raw = element.attr(attribute).ifBlank {
+            if (attribute == "src") element.attr("data-src").ifBlank { element.attr("data-lazy-src") } else ""
+        }.ifBlank { return null }
+        return fixUrlNull(raw)
+    }
+
+    protected fun titleOf(element: Element): String =
+        (element.select("h1, h2, h3, .title, .entry-title, .post-title").firstOrNull()?.text()
+            ?: element.attr("title").ifBlank { element.text() }).trim()
+
+    protected fun posterOf(element: Element): String? {
+        val img = element.selectFirst("img")
+        val image = absolute(img, "src") ?: absolute(img, "data-src") ?: absolute(img, "data-lazy-src")
+        if (image != null) return image
+        val style = element.selectFirst("[style*=background-image]")?.attr("style").orEmpty()
+        val imageUrl = style.substringAfter("url(", "").substringBefore(")").trim('\'', '"')
+        return imageUrl?.let { fixUrlNull(it) }
+    }
+
+    protected open fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> {
+        val output = LinkedHashMap<String, SearchResponse>()
+        document.select(cardSelector).forEach { card ->
+            val anchor = if (card.tagName() == "a") card else card.select("a[href]").firstOrNull() ?: return@forEach
+            val href = absolute(anchor) ?: return@forEach
+            if (!href.startsWith("http") || href == mainUrl || href.contains("javascript:", true)) return@forEach
+            if (href.contains("/episode/", true) || href.contains("/episodes/", true) || href.contains("watch.php", true)) return@forEach
+            val title = titleOf(card).ifBlank { titleOf(anchor) }
+            if (title.length < 2) return@forEach
+            val poster = posterOf(card)
+            val response = when {
+                href.contains("/movie/", true) || href.contains("/movies/", true) || href.contains("movies.php", true) -> newMovieSearchResponse(title, href, TvType.Movie) { posterUrl = poster }
+                href.contains("/serie/", true) || href.contains("/series/", true) || href.contains("all-series.php", true) -> newTvSeriesSearchResponse(title, href, TvType.TvSeries) { posterUrl = poster }
+                href.contains("/anime/", true) -> newAnimeSearchResponse(title, href, TvType.Anime) { posterUrl = poster }
+                else -> newTvSeriesSearchResponse(title, href, TvType.TvSeries) { posterUrl = poster }
+            }
+            output.putIfAbsent(href, response)
+        }
+        return output.values.toList()
+    }
+
+    protected open fun parseCards(document: org.jsoup.nodes.Document, sectionPath: String): List<SearchResponse> =
+        parseCards(document)
+
+    override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
+        val path = request.data.ifBlank { homeSections.firstOrNull()?.first ?: "/" }
+        val target = pageUrl(path, page)
+        val response = app.get(target)
+        if (response.code !in 200..299) return newHomePageResponse(emptyList())
+        return newHomePageResponse(listOf(HomePageList(request.name, parseCards(response.document, path))))
+    }
+
+    override suspend fun search(query: String): List<SearchResponse> {
+        val response = app.get(fixUrl(searchPath(query)))
+        if (response.code !in 200..299) return emptyList()
+        return parseCards(response.document)
+    }
+
+    protected fun episodeNumber(text: String): Int? {
+        val normalized = text.map { ch ->
+            when (ch) {
+                '٠' -> '0'; '١' -> '1'; '٢' -> '2'; '٣' -> '3'; '٤' -> '4'
+                '٥' -> '5'; '٦' -> '6'; '٧' -> '7'; '٨' -> '8'; '٩' -> '9'
+                else -> ch
+            }
+        }.joinToString("")
+        val explicit = Regex("(?:episode|ep|الحلقة)\\s*0*(\\d+)", RegexOption.IGNORE_CASE)
+            .find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        return explicit ?: Regex("(?:^|\\D)(\\d+)\\s*$").find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    }
+
+    protected fun parseEpisodes(doc: org.jsoup.nodes.Document, selectors: String, poster: String?): List<Episode> {
+        val seen = LinkedHashMap<String, Episode>()
+        doc.select(selectors).forEach { element ->
+            val link = if (element.hasClass("ftv-series-episode-card__play")) {
+                element.parent()?.selectFirst("a.ftv-series-episode-card[href]")
+                    ?: element.parents().firstOrNull { it.hasClass("ftv-episode-completion-item") }
+                        ?.selectFirst("a.ftv-series-episode-card[href]")
+                    ?: element
+            } else if (element.tagName() == "a") {
+                element
+            } else {
+                element.selectFirst("a[href]") ?: return@forEach
+            }
+            val href = absolute(link) ?: return@forEach
+            if (href == mainUrl || href.contains("/login", true)) return@forEach
+            val visible = link.text().trim()
+            val title = link.attr("title").trim()
+            val visibleNumber = episodeNumber(visible)
+            val titleNumber = episodeNumber(title)
+            val number = titleNumber ?: visibleNumber
+            val label = when {
+                titleNumber != null && visibleNumber != null && titleNumber != visibleNumber -> "الحلقة $titleNumber"
+                visible.isNotBlank() -> visible
+                number != null -> "الحلقة $number"
+                else -> title.ifBlank { return@forEach }
+            }
+            val seasonNode = link.parents().firstOrNull {
+                it.hasAttr("data-season-panel") || it.hasAttr("data-season") ||
+                    it.id().startsWith("Season", true) || it.hasClass("season-panel") ||
+                    it.hasClass("season") || it.hasClass("SeasonsBox") || it.hasClass("ftv-season-panel")
+            }
+            val seasonRaw = seasonNode?.attr("data-season-panel")?.ifBlank {
+                seasonNode.attr("data-season")
+            }?.ifBlank { seasonNode.id() }?.ifBlank { seasonNode.text() }
+            val seasonNumber = seasonRaw?.let {
+                Regex("(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            }
+            val ep = newEpisode(href) {
+                name = label
+                episode = number ?: episodeNumber(label)
+                season = seasonNumber
+                posterUrl = poster
+            }
+            seen.putIfAbsent(href, ep)
+        }
+        return seen.values.toList()
+    }
+
+        protected fun pageTitle(doc: org.jsoup.nodes.Document): String =
+        (doc.select("h1, .ftv-content-hero__title, .entry-title").firstOrNull()?.text()
+            ?: doc.selectFirst("meta[property=og:title]")?.attr("content")
+            ?: doc.title()).trim().substringBefore(" | ").ifBlank { name }
+
+    protected fun pagePoster(doc: org.jsoup.nodes.Document): String? =
+        doc.selectFirst("meta[property=og:image]")?.attr("content")
+            ?.takeIf { it.startsWith("http") }
+            ?: doc.select("img").firstOrNull { it.hasAttr("src") }?.let { absolute(it, "src") }
+
+    protected fun pagePlot(doc: org.jsoup.nodes.Document): String? =
+        doc.selectFirst("meta[name=description]")?.attr("content")
+            ?: doc.select(".description, .story, .entry-content p").firstOrNull()?.text()
+
+    override suspend fun load(url: String): LoadResponse? {
+        val response = app.get(url)
+        if (response.code !in 200..299) return null
+        val doc = response.document
+        val title = pageTitle(doc)
+        val poster = pagePoster(doc)
+        val plot = pagePlot(doc)
+        val episodes = parseEpisodes(
+            doc,
+            "a[href*=/episode], a[href*=/episodes/], a[href*=watch.php], " +
+                ".episodes a, .episode-list a, .ftv-series-episode-card, .ftv-episode-card, .etk-series-episodes a, .SeasonsBox a, .serie_eps a",
+            poster
+        )
+        if (episodes.isNotEmpty()) {
+            return newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes) {
+                posterUrl = poster
+                this.plot = plot
+            }
+        }
+        return newMovieLoadResponse(title, url, TvType.Movie, url) {
+            posterUrl = poster
+            this.plot = plot
+        }
+    }
+
+    protected suspend fun extractPublicLinks(
+        pageUrl: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val response = app.get(pageUrl, referer = mainUrl)
+        if (response.code !in 200..299) return false
+        val doc = response.document
+        val targets = LinkedHashSet<String>()
+        // Keep the episode page first: many supported extractors resolve from its URL.
+        targets.add(pageUrl)
+        doc.select("iframe[src], iframe[data-src], video[src], video source[src], " +
+            "a[href*=/embed/], a[href*=player], a[href*=watch], " +
+            "button[data-server-url], a[data-server-url], link[itemprop=embedUrl][href], " +
+            "[data-etk-hosted-src], [data-etk-hosted-entry]").forEach { el ->
+            val attr = when {
+                el.hasAttr("data-server-url") -> "data-server-url"
+                el.hasAttr("data-etk-hosted-src") -> "data-etk-hosted-src"
+                el.hasAttr("data-etk-hosted-entry") -> "data-etk-hosted-entry"
+                el.tagName() == "a" || el.tagName() == "link" -> "href"
+                else -> "src"
+            }
+            (absolute(el, attr) ?: absolute(el, "data-src"))?.let { candidate ->
+                if (candidate.startsWith("http")) targets.add(candidate)
+            }
+        }
+        var found = false
+        for (target in targets) {
+            runCatching {
+                loadExtractor(target, pageUrl, subtitleCallback) {
+                    found = true
+                    callback(it)
+                }
+            }
+        }
+        return found
+    }
+
+    override suspend fun loadLinks(
+        data: String,
+        isCasting: Boolean,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean = extractPublicLinks(data, subtitleCallback, callback)
+}
+
+class Asia2TVProvider : AsianSiteProvider() {
+    override var mainUrl = "https://asia2tv.com"
+    override var name = "Asia2TV"
+    override val homeSections = listOf(
+        "/newepisode" to "الحلقات الجديدة",
+        "/series" to "المسلسلات",
+        "/catalog" to "دليل الأعمال"
+    )
+    override val cardSelector = ".c-work-card, .c-catalog-card, .c-episode-card, article, a[href*='/catalog/'], a[href*='/episode/']"
+
+    override suspend fun load(url: String): LoadResponse? {
+        val response = app.get(url)
+        if (response.code !in 200..299) return null
+        var doc = response.document
+        var seriesUrl = url
+        if (url.contains("/episode/", true)) {
+            val parent = doc.select("a[href*='/serie/']").firstOrNull()?.let { absolute(it) }
+            if (!parent.isNullOrBlank()) {
+                val seriesResponse = app.get(parent)
+                if (seriesResponse.code !in 200..299) return null
+                doc = seriesResponse.document
+                seriesUrl = parent
+            }
+        }
+        val title = pageTitle(doc)
+        val poster = pagePoster(doc)
+        val plot = pagePlot(doc)
+        val episodes = parseEpisodes(doc, "a[href*='/episode/']", poster)
+        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, seriesUrl, TvType.TvSeries, episodes) {
+            posterUrl = poster
+            this.plot = plot
+        }
+        return newMovieLoadResponse(title, url, TvType.Movie, url) {
+            posterUrl = poster
+            this.plot = plot
+        }
+    }
+
+    override suspend fun loadLinks(
+        data: String, isCasting: Boolean,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        // Asia2TV's inspected episode/movie pages redirect playback to login/VIP.
+        // Do not mistake trailer or promotional media for the requested full episode.
+        val doc = app.get(data).document
+        if (doc.select("a.c-watch-entry[href*=/login]").isNotEmpty()) return false
+        return extractPublicLinks(data, subtitleCallback, callback)
+    }
+}
+
+class FiveTVProvider : AsianSiteProvider() {
+    override var mainUrl = "https://5tv.rest"
+    override var name = "FiveTV"
+    override val homeSections = listOf(
+        "/" to "الرئيسية",
+        "/latest-episodes/" to "آخر الحلقات",
+        "/new-rows/" to "آخر الإضافات",
+        "/latest-series/" to "آخر الدراما",
+        "/latest-movies/" to "آخر الأفلام",
+        "/discover/" to "اكتشف",
+        "/schedule/" to "جدول العرض"
+    )
+    override val cardSelector = ".ftv-content-card, .ftv-series-card, .ftv-movie-card, article, .post"
+
+    override suspend fun load(url: String): LoadResponse? {
+        val response = app.get(url)
+        if (response.code !in 200..299) return null
+        val doc = response.document
+        val title = pageTitle(doc)
+        val poster = pagePoster(doc)
+        val plot = pagePlot(doc)
+        val episodes = parseEpisodes(doc,
+            ".ftv-series-episode-card[href], .ftv-episode-card[href], .ftv-episode-completion-item a[href], a[href*='/episode/']", poster)
+        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes) {
+            posterUrl = poster
+            this.plot = plot
+        }
+        return newMovieLoadResponse(title, url, TvType.Movie, url) {
+            posterUrl = poster
+            this.plot = plot
+        }
+    }
+}
+
+class CimaLightAsianProvider : AsianSiteProvider() {
+    override var mainUrl = "https://e.cimalight.co"
+    override var name = "CimaLight آسيوي"
+    override val homeSections = listOf(
+        "/newvideos.php" to "الجديد",
+        "/topvideos.php" to "الأكثر مشاهدة",
+        "/movies.php" to "أحدث الأفلام",
+        "/all-series.php" to "أحدث المسلسلات",
+        "/episodes.php" to "أحدث الحلقات",
+        "/category.php?cat=masrahiyat" to "مسرحيات",
+        "/category.php?cat=online-movies3" to "الأفلام",
+        "/category.php?cat=arabic-movies10" to "أفلام عربية",
+        "/category.php?cat=english-movies2" to "أفلام أجنبية",
+        "/category.php?cat=indian-movies1" to "أفلام هندية",
+        "/category.php?cat=turkish-movies" to "أفلام تركية",
+        "/category.php?cat=asian-movies" to "أفلام آسيوية",
+        "/category.php?cat=anime-movies1" to "أفلام أنمي",
+        "/category.php?cat=cimalight4" to "مسلسلات وبرامج",
+        "/category.php?cat=koryan-series" to "مسلسلات كورية",
+        "/category.php?cat=asian-series" to "مسلسلات آسيوية",
+        "/category.php?cat=turkish-series25" to "مسلسلات تركية",
+        "/category.php?cat=indian-series" to "مسلسلات هندية",
+        "/category.php?cat=hindi-series" to "مسلسلات هندية إضافية",
+        "/category.php?cat=arabic-series18" to "مسلسلات عربية",
+        "/category.php?cat=arabic-serie" to "مسلسلات مصرية",
+        "/category.php?cat=english-series7" to "مسلسلات أجنبية",
+        "/category.php?cat=tv-shows" to "برامج تلفزيونية",
+        "/category.php?cat=anime3" to "أنمي وكرتون",
+        "/category.php?cat=ramadan-series" to "مسلسلات رمضان",
+        "/category.php?cat=tv-channels" to "قنوات فضائية",
+        "/category.php?cat=modblj-series" to "مسلسلات مدبلجة",
+        "/category.php?cat=download-full-series15" to "مسلسلات كاملة للتحميل"
+    )
+    override val cardSelector = ".block-series, .pm-video, .pm-video-thumb, .pm-li-video, .item, article"
+    override val searchPath: (String) -> String = { "/search.php?keywords=${URLEncoder.encode(it, "UTF-8")}" }
+
+    override fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> =
+        parseCards(document, "")
+
+    override fun parseCards(document: org.jsoup.nodes.Document, sectionPath: String): List<SearchResponse> {
+        val grouped = LinkedHashMap<String, SearchResponse>()
+        val forceMovie = sectionPath.contains("movie", true)
+        val forceAnime = sectionPath.contains("anime", true)
+        document.select(".block-post, .pm-video-thumb, .pm-video, .pm-li-video").forEach { card ->
+            val anchor = card.selectFirst("a[href*='watch.php']") ?: return@forEach
+            val href = absolute(anchor) ?: return@forEach
+            val rawTitle = anchor.attr("title").ifBlank {
+                card.selectFirst("h3 a, .ellipsis")?.text().orEmpty()
+            }.ifBlank { anchor.text() }.trim()
+            val seriesTitle = rawTitle
+                .replace(Regex("\\s*(?:الحلقة|episode|ep)\\s*\\d+.*$", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("\\s+مترجم(?:ة)?$", RegexOption.IGNORE_CASE), "")
+                .trim()
+            if (seriesTitle.length < 2) return@forEach
+            val poster = posterOf(card)
+            val isMovie = forceMovie || rawTitle.contains("فيلم", true) || rawTitle.contains("movie", true)
+            val response = when {
+                isMovie -> newMovieSearchResponse(seriesTitle, href, TvType.Movie) { posterUrl = poster }
+                forceAnime -> newAnimeSearchResponse(seriesTitle, href, TvType.Anime) { posterUrl = poster }
+                else -> newTvSeriesSearchResponse(seriesTitle, href, TvType.TvSeries) { posterUrl = poster }
+            }
+            grouped.putIfAbsent(seriesTitle.lowercase(), response)
+        }
+        return grouped.values.toList()
+    }
+
+    override suspend fun load(url: String): LoadResponse? {
+        val response = app.get(url)
+        if (response.code !in 200..299) return null
+        val doc = response.document
+        val title = pageTitle(doc)
+            .replace(Regex("\\s+الحلقة\\s+\\d+.*$", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+episode\\s+\\d+.*$", RegexOption.IGNORE_CASE), "")
+            .trim()
+        val poster = pagePoster(doc)
+        val plot = pagePlot(doc)
+        val episodes = parseEpisodes(doc,
+            ".SeasonsBox a[href*='watch.php'], .serie_eps a[href*='watch.php'], .episodes a[href*='watch.php']", poster)
+        if (doc.selectFirst(".SeasonsBox, .serie_eps, .episodes") != null || episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes) {
+            posterUrl = poster
+            this.plot = plot
+        }
+        return newMovieLoadResponse(title, url, TvType.Movie, url) {
+            posterUrl = poster
+            this.plot = plot
+        }
+    }
+
+    override suspend fun loadLinks(
+        data: String, isCasting: Boolean,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val watchUrl = if (data.contains("watch.php", true)) data else {
+            val id = Regex("[?&]vid=([^&]+)").find(data)?.groupValues?.getOrNull(1)
+            if (id != null) "$mainUrl/watch.php?vid=$id" else data
+        }
+        val downloadUrl = watchUrl.replace("watch.php?", "downloads.php?")
+        val response = app.get(downloadUrl, referer = watchUrl)
+        if (response.code !in 200..299) return extractPublicLinks(watchUrl, subtitleCallback, callback)
+        val targets = LinkedHashSet<String>()
+        response.document.select("a[href], iframe[src], iframe[data-src], video source[src]")
+            .forEach { element ->
+                val candidate = when (element.tagName()) {
+                    "iframe" -> absolute(element, "src") ?: absolute(element, "data-src")
+                    "source" -> absolute(element, "src")
+                    else -> absolute(element, "href")
+                }
+                if (!candidate.isNullOrBlank() && candidate.startsWith("http") &&
+                    !candidate.contains("cimalight.co") && !candidate.contains("elif.news") &&
+                    !candidate.contains("facebook.com") && !candidate.contains("twitter.com")) targets.add(candidate)
+            }
+        var found = false
+        for (target in targets) {
+            runCatching {
+                loadExtractor(target, downloadUrl, subtitleCallback) {
+                    found = true
+                    callback(it)
+                }
+            }
+        }
+        return found || extractPublicLinks(watchUrl, subtitleCallback, callback)
+    }
+}
+
+class AsiaShowProvider : AsianSiteProvider() {
+    override var mainUrl = "https://asiashow.net"
+    override var name = "AsiaShow"
+    override val homeSections = listOf(
+        "/series/" to "المسلسلات",
+        "/episodes/" to "أحدث الحلقات"
+    )
+    override fun pageUrl(path: String, page: Int): String {
+        if (page <= 1) return fixUrl(path)
+        val base = fixUrl(path).trimEnd('/')
+        return if (base.contains("?")) "$base&paged=$page" else "$base/page/$page/"
+    }
+
+    override val cardSelector = ".e-loop-item, .elementor-post, .ts-post, article, .post"
+
+    override fun parseCards(
+        document: org.jsoup.nodes.Document,
+        sectionPath: String
+    ): List<SearchResponse> {
+        val items = super.parseCards(document)
+        if (!sectionPath.contains("animation", true)) return items
+        return items.map { item ->
+            if (item.url.contains("/movies/", true)) item
+            else newAnimeSearchResponse(item.name, item.url, TvType.Anime) {
+                posterUrl = item.posterUrl
+            }
+        }
+    }
+
+    override suspend fun load(url: String): LoadResponse? {
+        val response = app.get(url)
+        if (response.code !in 200..299) return null
+        var doc = response.document
+        var seriesUrl = url
+        if (url.contains("/episodes/", true)) {
+            val parent = doc.select("a[href*='/series/']").firstOrNull()?.let { absolute(it) }
+            if (!parent.isNullOrBlank()) {
+                val seriesResponse = app.get(parent)
+                if (seriesResponse.code !in 200..299) return null
+                doc = seriesResponse.document
+                seriesUrl = parent
+            }
+        }
+        val title = pageTitle(doc)
+        val poster = pagePoster(doc)
+        val plot = pagePlot(doc)
+        val episodes = parseEpisodes(doc,
+            "a[href*='/episodes/'], .etk-series-episodes a[href]", poster)
+        if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, seriesUrl, TvType.TvSeries, episodes) {
+            posterUrl = poster
+            this.plot = plot
+        }
+        return newMovieLoadResponse(title, url, TvType.Movie, url) {
+            posterUrl = poster
+            this.plot = plot
+        }
+    }
+
+    override suspend fun loadLinks(
+        data: String, isCasting: Boolean,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val response = app.get(data, referer = mainUrl)
+        if (response.code !in 200..299) return false
+        val doc = response.document
+        val hosted = doc.selectFirst("[data-etk-hosted-src]")?.attr("data-etk-hosted-src")
+        val entry = doc.selectFirst("[data-etk-hosted-entry]")?.attr("data-etk-hosted-entry")
+        val candidates = listOfNotNull(hosted, entry).filter { it.startsWith("http") }.distinct()
+        var found = false
+        for (candidate in candidates) {
+            runCatching {
+                loadExtractor(candidate, data, subtitleCallback) {
+                    found = true
+                    callback(it)
+                }
+            }
+        }
+        if (found) return true
+        return extractPublicLinks(data, subtitleCallback, callback)
+    }
+}
