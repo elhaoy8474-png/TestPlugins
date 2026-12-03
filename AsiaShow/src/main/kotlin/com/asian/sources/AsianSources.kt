@@ -1,5 +1,7 @@
 package com.asian.sources
 
+import android.util.Base64
+
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.loadExtractor
@@ -400,7 +402,17 @@ class AsiaShowProvider : AsianSiteProvider() {
         val doc = response.document
         val hosted = doc.selectFirst("[data-etk-hosted-src]")?.attr("data-etk-hosted-src")
         val entry = doc.selectFirst("[data-etk-hosted-entry]")?.attr("data-etk-hosted-entry")
-        val candidates = listOfNotNull(hosted, entry).filter { it.startsWith("http") }.distinct()
+        // The page publishes its selectable external servers as base64 data-etk-src values.
+        // Decode only the public URL value; do not call the viewer-grant endpoint or emulate a session.
+        val encodedServers = doc.select("[data-etk-server-btn][data-etk-src], [data-etk-src]")
+            .mapNotNull { element ->
+                val encoded = element.attr("data-etk-src").trim()
+                runCatching {
+                    String(Base64.decode(encoded, Base64.DEFAULT), Charsets.UTF_8)
+                }.getOrNull()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            }
+        val candidates = (listOfNotNull(hosted, entry) + encodedServers)
+            .filter { it.startsWith("http") }.distinct()
         var found = false
         for (candidate in candidates) {
             runCatching {
