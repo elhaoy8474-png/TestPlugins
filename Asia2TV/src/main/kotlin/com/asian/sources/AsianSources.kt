@@ -40,7 +40,7 @@ abstract class AsianSiteProvider : MainAPI() {
 
     protected fun posterOf(element: Element): String? {
         val img = element.selectFirst("img")
-        return absolute(img, "src") ?: absolute(img, "data-src") ?: absolute(img, "data-lazy-src")
+        return absolute(img, "src") ?: absolute(img, "data-src") ?: absolute(img, "data-lazy-src") ?: absolute(img, "data-original") ?: absolute(img, "data-echo")
     }
 
     protected open fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> {
@@ -79,9 +79,16 @@ abstract class AsianSiteProvider : MainAPI() {
     }
 
     protected fun episodeNumber(text: String): Int? {
+        val normalized = text.map { ch ->
+            when (ch) {
+                '٠' -> '0'; '١' -> '1'; '٢' -> '2'; '٣' -> '3'; '٤' -> '4'
+                '٥' -> '5'; '٦' -> '6'; '٧' -> '7'; '٨' -> '8'; '٩' -> '9'
+                else -> ch
+            }
+        }.joinToString("")
         val explicit = Regex("(?:episode|ep|الحلقة)\\s*0*(\\d+)", RegexOption.IGNORE_CASE)
-            .find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
-        return explicit ?: Regex("(?:^|\\D)(\\d+)\\s*$").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            .find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        return explicit ?: Regex("(?:^|\\D)(\\d+)\\s*$").find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
     }
 
     protected fun parseEpisodes(doc: org.jsoup.nodes.Document, selectors: String, poster: String?): List<Episode> {
@@ -91,11 +98,13 @@ abstract class AsianSiteProvider : MainAPI() {
             if (href == mainUrl || href.contains("/login", true)) return@forEach
             val label = a.text().trim().ifBlank { a.attr("title") }.ifBlank { return@forEach }
             val seasonNode = a.parents().firstOrNull {
-                it.hasAttr("data-season-panel") || it.id().startsWith("Season", true) ||
-                    it.hasClass("season-panel") || it.hasClass("season")
+                it.hasAttr("data-season-panel") || it.hasAttr("data-season") ||
+                    it.id().startsWith("Season", true) || it.hasClass("season-panel") ||
+                    it.hasClass("season") || it.hasClass("ftv-season-panel")
             }
-            val seasonRaw = seasonNode?.attr("data-season-panel")?.ifBlank { seasonNode.id() }
-                ?.ifBlank { seasonNode.text() }
+            val seasonRaw = seasonNode?.attr("data-season-panel")?.ifBlank {
+                seasonNode.attr("data-season")
+            }?.ifBlank { seasonNode.id() }?.ifBlank { seasonNode.text() }
             val seasonNumber = seasonRaw?.let { Regex("(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
             val ep = newEpisode(href) {
                 name = label

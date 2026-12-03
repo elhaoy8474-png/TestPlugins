@@ -83,9 +83,16 @@ abstract class AsianSiteProvider : MainAPI() {
     }
 
     protected fun episodeNumber(text: String): Int? {
+        val normalized = text.map { ch ->
+            when (ch) {
+                '٠' -> '0'; '١' -> '1'; '٢' -> '2'; '٣' -> '3'; '٤' -> '4'
+                '٥' -> '5'; '٦' -> '6'; '٧' -> '7'; '٨' -> '8'; '٩' -> '9'
+                else -> ch
+            }
+        }.joinToString("")
         val explicit = Regex("(?:episode|ep|الحلقة)\\s*0*(\\d+)", RegexOption.IGNORE_CASE)
-            .find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
-        return explicit ?: Regex("(?:^|\\D)(\\d+)\\s*$").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            .find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        return explicit ?: Regex("(?:^|\\D)(\\d+)\\s*$").find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
     }
 
     protected fun parseEpisodes(doc: org.jsoup.nodes.Document, selectors: String, poster: String?): List<Episode> {
@@ -95,11 +102,13 @@ abstract class AsianSiteProvider : MainAPI() {
             if (href == mainUrl || href.contains("/login", true)) return@forEach
             val label = a.text().trim().ifBlank { a.attr("title") }.ifBlank { return@forEach }
             val seasonNode = a.parents().firstOrNull {
-                it.hasAttr("data-season-panel") || it.id().startsWith("Season", true) ||
-                    it.hasClass("season-panel") || it.hasClass("season")
+                it.hasAttr("data-season-panel") || it.hasAttr("data-season") ||
+                    it.id().startsWith("Season", true) || it.hasClass("season-panel") ||
+                    it.hasClass("season") || it.hasClass("ftv-season-panel")
             }
-            val seasonRaw = seasonNode?.attr("data-season-panel")?.ifBlank { seasonNode.id() }
-                ?.ifBlank { seasonNode.text() }
+            val seasonRaw = seasonNode?.attr("data-season-panel")?.ifBlank {
+                seasonNode.attr("data-season")
+            }?.ifBlank { seasonNode.id() }?.ifBlank { seasonNode.text() }
             val seasonNumber = seasonRaw?.let { Regex("(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
             val ep = newEpisode(href) {
                 name = label
@@ -364,7 +373,31 @@ class CimaLightAsianProvider : AsianSiteProvider() {
             val id = Regex("[?&]vid=([^&]+)").find(data)?.groupValues?.getOrNull(1)
             if (id != null) "$mainUrl/watch.php?vid=$id" else data
         }
-        return extractPublicLinks(watchUrl, subtitleCallback, callback)
+        val downloadUrl = watchUrl.replace("watch.php?", "downloads.php?")
+        val response = app.get(downloadUrl, referer = watchUrl)
+        if (response.code !in 200..299) return extractPublicLinks(watchUrl, subtitleCallback, callback)
+        val targets = LinkedHashSet<String>()
+        response.document.select("a[href], iframe[src], iframe[data-src], video source[src]")
+            .forEach { element ->
+                val candidate = when (element.tagName()) {
+                    "iframe" -> absolute(element, "src") ?: absolute(element, "data-src")
+                    "source" -> absolute(element, "src")
+                    else -> absolute(element, "href")
+                }
+                if (!candidate.isNullOrBlank() && candidate.startsWith("http") &&
+                    !candidate.contains("cimalight.co") && !candidate.contains("facebook.com") &&
+                    !candidate.contains("twitter.com")) targets.add(candidate)
+            }
+        var found = false
+        for (target in targets) {
+            runCatching {
+                loadExtractor(target, downloadUrl, subtitleCallback) {
+                    found = true
+                    callback(it)
+                }
+            }
+        }
+        return found || extractPublicLinks(watchUrl, subtitleCallback, callback)
     }
 }
 

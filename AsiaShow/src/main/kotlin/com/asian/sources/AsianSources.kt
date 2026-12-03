@@ -4,6 +4,7 @@ import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.loadExtractor
 import org.jsoup.Jsoup
+import org.jsoup.parser.Parser
 import org.jsoup.nodes.Element
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -42,7 +43,7 @@ abstract class AsianSiteProvider : MainAPI() {
 
     protected fun posterOf(element: Element): String? {
         val img = element.selectFirst("img")
-        return absolute(img, "src") ?: absolute(img, "data-src") ?: absolute(img, "data-lazy-src")
+        return absolute(img, "src") ?: absolute(img, "data-src") ?: absolute(img, "data-lazy-src") ?: absolute(img, "data-original") ?: absolute(img, "data-echo")
     }
 
     protected open fun parseCards(document: org.jsoup.nodes.Document): List<SearchResponse> {
@@ -81,9 +82,16 @@ abstract class AsianSiteProvider : MainAPI() {
     }
 
     protected fun episodeNumber(text: String): Int? {
+        val normalized = text.map { ch ->
+            when (ch) {
+                '٠' -> '0'; '١' -> '1'; '٢' -> '2'; '٣' -> '3'; '٤' -> '4'
+                '٥' -> '5'; '٦' -> '6'; '٧' -> '7'; '٨' -> '8'; '٩' -> '9'
+                else -> ch
+            }
+        }.joinToString("")
         val explicit = Regex("(?:episode|ep|الحلقة)\\s*0*(\\d+)", RegexOption.IGNORE_CASE)
-            .find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
-        return explicit ?: Regex("(?:^|\\D)(\\d+)\\s*$").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            .find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        return explicit ?: Regex("(?:^|\\D)(\\d+)\\s*$").find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()
     }
 
     protected fun parseEpisodes(doc: org.jsoup.nodes.Document, selectors: String, poster: String?): List<Episode> {
@@ -93,11 +101,13 @@ abstract class AsianSiteProvider : MainAPI() {
             if (href == mainUrl || href.contains("/login", true)) return@forEach
             val label = a.text().trim().ifBlank { a.attr("title") }.ifBlank { return@forEach }
             val seasonNode = a.parents().firstOrNull {
-                it.hasAttr("data-season-panel") || it.id().startsWith("Season", true) ||
-                    it.hasClass("season-panel") || it.hasClass("season")
+                it.hasAttr("data-season-panel") || it.hasAttr("data-season") ||
+                    it.id().startsWith("Season", true) || it.hasClass("season-panel") ||
+                    it.hasClass("season") || it.hasClass("ftv-season-panel")
             }
-            val seasonRaw = seasonNode?.attr("data-season-panel")?.ifBlank { seasonNode.id() }
-                ?.ifBlank { seasonNode.text() }
+            val seasonRaw = seasonNode?.attr("data-season-panel")?.ifBlank {
+                seasonNode.attr("data-season")
+            }?.ifBlank { seasonNode.id() }?.ifBlank { seasonNode.text() }
             val seasonNumber = seasonRaw?.let { Regex("(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
             val ep = newEpisode(href) {
                 name = label
@@ -345,17 +355,31 @@ class AsiaShowProvider : AsianSiteProvider() {
         val title = pageTitle(doc)
         val poster = pagePoster(doc)
         val plot = pagePlot(doc)
-        val endpoint = doc.selectFirst(".etk-series-episodes[data-endpoint]")?.attr("data-endpoint")
-        val dynamicEpisodes = if (!endpoint.isNullOrBlank()) runCatching {
-            val payload = app.get(fixUrl(endpoint)).text
-            val html = JSONObject(payload).optString("html")
-            if (html.isBlank()) emptyList() else parseEpisodes(
-                Jsoup.parse(html), "a[href*='/episodes/']", poster
-            )
-        }.getOrDefault(emptyList()) else emptyList()
-        val episodes = dynamicEpisodes.ifEmpty {
-            parseEpisodes(doc, "a[href*='/episodes/'], .etk-series-episodes a[href]", poster)
+        val explorer = doc.selectFirst("section[data-etk-series-episodes][data-endpoint]")
+        val endpoint = explorer?.attr("data-endpoint")?.takeIf { it.isNotBlank() }?.let { fixUrl(it) }
+        val episodeMap = LinkedHashMap<String, Episode>()
+        parseEpisodes(doc, ".etk-card-link[href], a[href*='/episodes/']", poster)
+            .forEach { episodeMap.putIfAbsent(it.data, it) }
+        if (!endpoint.isNullOrBlank()) {
+            val limit = (explorer?.attr("data-limit")?.toIntOrNull() ?: 40).coerceIn(1, 100)
+            val season = explorer?.attr("data-season").orEmpty()
+            for (page in 1..10) {
+                val target = endpoint + (if (endpoint.contains("?")) "&" else "?") +
+                    "page=$page&order=desc" + if (season.isNotBlank()) "&season=$season" else ""
+                val api = runCatching { app.get(target, referer = url) }.getOrNull() ?: break
+                if (api.code !in 200..299) break
+                val markup = runCatching { JSONObject(api.text).optString("html") }.getOrNull().orEmpty()
+                if (markup.isBlank()) break
+                val decoded = Parser.unescapeEntities(markup, false)
+                val pageDoc = Jsoup.parse(decoded, mainUrl)
+                val previousCount = episodeMap.size
+                parseEpisodes(pageDoc, ".etk-card-link[href], a[href*='/episodes/']", poster)
+                    .forEach { episodeMap.putIfAbsent(it.data, it) }
+                if (episodeMap.size == previousCount ||
+                    pageDoc.select(".etk-card-link[href], a[href*='/episodes/']").size < limit) break
+            }
         }
+        val episodes = episodeMap.values.toList()
         if (episodes.isNotEmpty()) return newTvSeriesLoadResponse(title, url, TvType.AsianDrama, episodes) {
             posterUrl = poster
             this.plot = plot
