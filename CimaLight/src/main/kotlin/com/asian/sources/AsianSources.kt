@@ -304,9 +304,14 @@ class CimaLightAsianProvider : AsianSiteProvider() {
                 .replace(Regex("\\s+مترجم(?:ة)?$", RegexOption.IGNORE_CASE), "")
                 .trim()
             if (seriesTitle.length < 2) return@forEach
-            grouped.putIfAbsent(seriesTitle.lowercase(), newTvSeriesSearchResponse(seriesTitle, href, TvType.AsianDrama) {
-                posterUrl = posterOf(card)
-            })
+            val poster = posterOf(card)
+            val isMovie = rawTitle.contains("فيلم", true) || rawTitle.contains("movie", true)
+            val response = if (isMovie) {
+                newMovieSearchResponse(seriesTitle, href, TvType.Movie) { posterUrl = poster }
+            } else {
+                newTvSeriesSearchResponse(seriesTitle, href, TvType.AsianDrama) { posterUrl = poster }
+            }
+            grouped.putIfAbsent(seriesTitle.lowercase(), response)
         }
         return grouped.values.toList()
     }

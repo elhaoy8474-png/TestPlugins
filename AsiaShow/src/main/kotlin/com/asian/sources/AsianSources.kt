@@ -54,7 +54,7 @@ abstract class AsianSiteProvider : MainAPI() {
             if (title.length < 2) return@forEach
             val poster = posterOf(card)
             val response = when {
-                href.contains("/movie/", true) || href.contains("movies.php", true) -> newMovieSearchResponse(title, href, TvType.Movie) { posterUrl = poster }
+                href.contains("/movie/", true) || href.contains("/movies/", true) || href.contains("movies.php", true) -> newMovieSearchResponse(title, href, TvType.Movie) { posterUrl = poster }
                 href.contains("/serie/", true) || href.contains("/series/", true) || href.contains("all-series.php", true) -> newTvSeriesSearchResponse(title, href, TvType.AsianDrama) { posterUrl = poster }
                 href.contains("/anime/", true) -> newAnimeSearchResponse(title, href, TvType.Anime) { posterUrl = poster }
                 else -> newTvSeriesSearchResponse(title, href, TvType.AsianDrama) { posterUrl = poster }
