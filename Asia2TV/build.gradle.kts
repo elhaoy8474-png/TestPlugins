@@ -11,5 +11,5 @@ cloudstream {
 
 dependencies {
     // CloudStream provides coroutines at runtime; this exposes their API to the plugin compiler.
-    compileOnly("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    compileOnly("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.1")
 }
