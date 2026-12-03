@@ -183,7 +183,7 @@ abstract class AsianSiteProvider : MainAPI() {
     }
 
     protected fun decodeCandidate(raw: String): String? {
-        val value = raw.trim().replace("\\\\/", "/").replace("\\u0026", "&")
+        val value = raw.trim().replace("\\/", "/").replace("\\u0026", "&")
         val decoded = runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
         val choices = LinkedHashSet<String>()
         choices.add(value)
@@ -391,10 +391,11 @@ class FiveTVProvider : AsianSiteProvider() {
         doc.select("[data-server-url], .ftv-media-servers a[href], .ftv-media-servers iframe[src]")
             .filter { !it.hasAttr("data-server-vip") || it.attr("data-server-vip") == "0" }
             .forEach { element ->
-                val candidate = element.attr("data-server-url")
+                val raw = element.attr("data-server-url")
                     .ifBlank { element.attr("href") }
                     .ifBlank { element.attr("src") }
-                if (candidate.startsWith("http")) servers.add(candidate)
+                val candidate = decodeCandidate(raw) ?: raw.takeIf { it.startsWith("/") }?.let { fixUrl(it) }
+                if (!candidate.isNullOrBlank() && candidate.startsWith("http")) servers.add(candidate)
             }
         var found = false
         for (server in servers) {
