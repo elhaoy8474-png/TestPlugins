@@ -43,7 +43,7 @@ abstract class AsianSiteProvider : MainAPI() {
         val image = absolute(img, "src") ?: absolute(img, "data-src") ?: absolute(img, "data-lazy-src")
         if (image != null) return image
         val style = element.selectFirst("[style*=background-image]")?.attr("style").orEmpty()
-        val imageUrl = style.substringAfter("url(", "").substringBefore(")").trim(''', '"')
+        val imageUrl = style.substringAfter("url(", "").substringBefore(")").trim('\'', '"')
         return imageUrl?.let { fixUrlNull(it) }
     }
 
