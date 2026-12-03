@@ -395,8 +395,9 @@ class Asia2TVProvider : AsianSiteProvider() {
         var doc = response.document
         var seriesUrl = url
         if (doc.selectFirst(".single-episode") != null) {
-            val parent: String = doc.selectFirst("a.drama-name[href]")?.let { absolute(it) }
+            val dramaAnchor = doc.select("a.drama-name[href]").firstOrNull()
                 ?: return null
+            val parent: String = absolute(dramaAnchor) ?: return null
             val seriesResponse = app.get(parent, referer = MIRROR_URL)
             if (seriesResponse.code !in 200..299) return null
             doc = seriesResponse.document
