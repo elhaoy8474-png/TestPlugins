@@ -5,6 +5,12 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.loadExtractor
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Site-specific public HTML parsers for the four Asian catalogues.
@@ -186,7 +192,10 @@ abstract class AsianSiteProvider : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val response = app.get(pageUrl, referer = mainUrl)
+        val pageReferer = runCatching {
+            java.net.URI(pageUrl).let { "${it.scheme}://${it.host}/" }
+        }.getOrDefault(mainUrl)
+        val response = app.get(pageUrl, referer = pageReferer)
         if (response.code !in 200..299) return false
         val doc = response.document
         val targets = LinkedHashSet<String>()
@@ -210,16 +219,38 @@ abstract class AsianSiteProvider : MainAPI() {
                 if (candidate.startsWith("http") && candidate != pageUrl) targets.add(candidate)
             }
         }
-        var found = false
-        for (target in targets) {
-            runCatching {
-                loadExtractor(target, pageUrl, subtitleCallback) {
-                    found = true
-                    callback(it)
-                }
+        // Prefer the explicit player URLs over asking extractors to parse the site page
+        // again. A single slow/dead server must not block the remaining alternatives.
+        if (targets.size > 1) targets.remove(pageUrl)
+        val emitted = LinkedHashSet<String>()
+        val callbackLock = Any()
+        val safeSubtitle: (SubtitleFile) -> Unit = { subtitle ->
+            synchronized(callbackLock) { subtitleCallback(subtitle) }
+        }
+        val safeLink: (ExtractorLink) -> Unit = { link ->
+            synchronized(callbackLock) {
+                if (emitted.add(link.url)) callback(link)
             }
         }
-        return found
+        val semaphore = Semaphore(4)
+        supervisorScope {
+            targets.toList().map { target ->
+                async {
+                    try {
+                        withTimeoutOrNull(14_000L) {
+                            semaphore.withPermit {
+                                loadExtractor(target, pageUrl, safeSubtitle, safeLink)
+                            }
+                        }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }.awaitAll()
+        }
+        return synchronized(callbackLock) { emitted.isNotEmpty() }
     }
 
     override suspend fun loadLinks(
