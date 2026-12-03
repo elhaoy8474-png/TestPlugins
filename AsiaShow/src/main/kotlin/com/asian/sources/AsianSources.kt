@@ -220,7 +220,17 @@ class Asia2TVProvider : AsianSiteProvider() {
     override suspend fun load(url: String): LoadResponse? {
         val response = app.get(url)
         if (response.code !in 200..299) return null
-        val doc = response.document
+        var doc = response.document
+        var seriesUrl = url
+        if (url.contains("/episode/", true)) {
+            val parent = doc.select("a[href*='/serie/']").firstOrNull()?.let { absolute(it) }
+            if (!parent.isNullOrBlank()) {
+                val seriesResponse = app.get(parent)
+                if (seriesResponse.code !in 200..299) return null
+                doc = seriesResponse.document
+                seriesUrl = parent
+            }
+        }
         val title = pageTitle(doc)
         val poster = pagePoster(doc)
         val plot = pagePlot(doc)
