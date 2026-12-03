@@ -291,7 +291,7 @@ class Asia2TVProvider : AsianSiteProvider() {
         *(homeSections.map { (path, title) -> "$mainUrl$path" to title } +
             mirrorSections.map { (path, title) -> "$MIRROR_URL$path" to title }).toTypedArray()
     )
-    override val cardSelector = "a[href*='/serie/'], a[href*='/movie/']"
+    override val cardSelector = "a[href*='/serie/'], a[href*='/movie/'], a[href*='/episode/']"
 
     private fun isMirror(url: String): Boolean =
         url.contains("ww1.asia2tv.pw", ignoreCase = true)
@@ -433,7 +433,8 @@ class Asia2TVProvider : AsianSiteProvider() {
             val href = absolute(anchor) ?: return@forEach
             val isMovie = Regex("/movie/\\d+").containsMatchIn(href)
             val isSeries = Regex("/serie/\\d+").containsMatchIn(href)
-            if (!isMovie && !isSeries) return@forEach
+            val isEpisode = Regex("/episode/\\d+").containsMatchIn(href)
+            if (!isMovie && !isSeries && !isEpisode) return@forEach
 
             val image = anchor.selectFirst("img")
             val title = anchor.selectFirst("h2, h3, .mt-result-title, .c-work-title, .c-card-title")
@@ -452,6 +453,7 @@ class Asia2TVProvider : AsianSiteProvider() {
             val item = if (isMovie) {
                 newMovieSearchResponse(title, href, TvType.Movie) { posterUrl = poster }
             } else {
+                // Latest-episode cards open their episode URL; load() resolves the parent series.
                 newTvSeriesSearchResponse(title, href, TvType.TvSeries) { posterUrl = poster }
             }
             results.putIfAbsent(href.substringBefore("#"), item)
@@ -494,12 +496,11 @@ class Asia2TVProvider : AsianSiteProvider() {
         // the parent /serie/{id} catalogue page so every available episode appears.
         if (url.contains("/episode/", true)) {
             val parent = doc.select("a[href*='/serie/']").firstOrNull()?.let { absolute(it) }
-            if (!parent.isNullOrBlank()) {
-                val seriesResponse = app.get(parent)
-                if (seriesResponse.code !in 200..299) return null
-                doc = seriesResponse.document
-                seriesUrl = parent
-            }
+                ?: return null
+            val seriesResponse = app.get(parent)
+            if (seriesResponse.code !in 200..299) return null
+            doc = seriesResponse.document
+            seriesUrl = parent
         }
         val title = pageTitle(doc)
         val poster = pagePoster(doc)
