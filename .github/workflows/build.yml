@@ -71,8 +71,8 @@ jobs:
         working-directory: stable-src
         run: |
           gradle --no-daemon make makePluginsJson
-          find . -type f -name '*.cs3' -exec cp {} "$GITHUB_WORKSPACE/builds/" \;
-          cp build/plugins.json "$GITHUB_WORKSPACE/builds/plugins-v4.json"
+          find . -type f -name '*.cs3' ! -name 'AsianSources.cs3' -exec cp {} "$GITHUB_WORKSPACE/builds/" \;
+          # Preserve the existing nine-entry stable plugin index in builds/plugins-v4.json.
 
       - name: Build four new providers
         working-directory: new-src
