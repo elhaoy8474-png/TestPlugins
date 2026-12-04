@@ -1,0 +1,60 @@
+name: Asia2TV Test Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/asia2tv-playback-reliability
+    paths:
+      - 'Asia2TV/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle/**'
+      - 'gradlew'
+      - '.github/workflows/asia2tv-test.yml'
+
+concurrency:
+  group: asia2tv-test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configure Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Run Asia2TV unit tests and build plugin
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :Asia2TV:testDebugUnitTest :Asia2TV:make
+          mkdir -p dist
+          PLUGIN="$(find Asia2TV/build -type f -name '*.cs3' -print -quit)"
+          test -n "$PLUGIN"
+          cp "$PLUGIN" dist/Asia2TV.cs3
+          unzip -t dist/Asia2TV.cs3
+          unzip -l dist/Asia2TV.cs3
+
+      - name: Upload verified Asia2TV plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: Asia2TV-Test-${{ github.run_number }}
+          path: dist/Asia2TV.cs3
+          if-no-files-found: error
+          retention-days: 30
