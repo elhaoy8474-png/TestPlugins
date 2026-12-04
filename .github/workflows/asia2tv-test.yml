@@ -88,7 +88,7 @@ jobs:
               "language": "ar",
               "authors": ["elhaoy8474-png"],
               "tvTypes": ["TvSeries", "Movie", "AsianDrama"],
-              "version": 1,
+              "version": 2,
               "internalName": "Asia2TV",
               "description": "Asia2TV — كتالوج وتفاصيل المسلسلات والأفلام الآسيوية",
               "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/Asia2TV.cs3",
