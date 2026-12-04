@@ -1,9 +1,8 @@
 {
   "name": "TestPlugins Repository",
-  "description": "مستودع إضافات CloudStream: AhwakTV وQFilm وCimaClub وViu وWeTV وAlooyTV وFullMatchShows وYouTube وFaselHD، بالإضافة إلى Asia2TV وFiveTV وCimaLight وAsiaShow",
+  "description": "مستودع إضافات CloudStream: QFilm وFaselHD وCimaClub وViu وWeTV وAhwakTV وAlooyTV وغيرها",
   "manifestVersion": 1,
   "pluginLists": [
-    "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/plugins-v4.json",
-    "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/plugins.json"
+    "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/2c0b9972c4422d4183437d1474263adfed5de0c4/plugins-v4.json"
   ]
 }
