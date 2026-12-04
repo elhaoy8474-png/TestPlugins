@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - feature/faselhd-provider
+      - feature/asia2tv-playback-reliability
       - master
     paths:
       - 'FaselHD/**'
@@ -53,7 +54,7 @@ jobs:
           ./gradlew --no-daemon --stacktrace :FaselHD:testDebugUnitTest :FaselHD:make :QFilm:testDebugUnitTest :QFilm:make
 
       - name: Publish verified FaselHD build and v4 index
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/master') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        if: (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/asia2tv-playback-reliability')) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -78,9 +79,9 @@ jobs:
               "language": "ar",
               "authors": ["elhaoy8474-png"],
               "tvTypes": ["Movie", "TvSeries", "Anime"],
-              "version": 10,
+              "version": 13,
               "internalName": "FaselHD",
-              "description": "FaselHD v10 - native requests on reference mirror; no verification WebView",
+              "description": "FaselHD v13 - shared Cloudflare session and multi-server HLS/MP4 playback",
               "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FaselHD.cs3",
               "name": "FaselHD"
           })
