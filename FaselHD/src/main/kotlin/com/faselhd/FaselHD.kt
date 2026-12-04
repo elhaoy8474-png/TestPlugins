@@ -3,12 +3,13 @@ package com.faselhd
 import android.webkit.CookieManager
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
+import com.lagradost.cloudstream3.network.CloudflareKiller
 import org.jsoup.Jsoup
 import java.net.URI
 import java.net.URLEncoder
 
 class FaselHD : MainAPI() {
-    override var mainUrl = "https://web11118x.faselhdx.life"
+    override var mainUrl = "https://www.faselhd.cc"
     override var name = "FaselHD"
     override var lang = "ar"
     override val hasMainPage = true
@@ -16,6 +17,8 @@ class FaselHD : MainAPI() {
     override val hasQuickSearch = true
     override val hasDownloadSupport = false
     override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries, TvType.Anime)
+
+    private val cloudflareKiller by lazy { CloudflareKiller() }
 
     private val desktopUa =
         "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
@@ -50,16 +53,14 @@ class FaselHD : MainAPI() {
         allowUserVerification: Boolean = true
     ): String {
         val host = runCatching { URI(url).host.orEmpty() }.getOrDefault("unknown")
+        val headers = requestHeaders(url, extraHeaders)
+        // Reuse CloudStream's host-scoped Cloudflare session rather than opening
+        // a separate verification dialog for every catalog/detail/player request.
         val response = try {
-            app.get(url, headers = requestHeaders(url, extraHeaders), allowRedirects = true)
+            app.get(url, headers = headers, allowRedirects = true, interceptor = cloudflareKiller)
         } catch (error: Exception) {
-            val detail = (error.message.orEmpty() + " " + error.cause?.message.orEmpty()).lowercase()
-            val blocked = listOf("403", "503", "forbidden", "cloudflare", "challenge").any { detail.contains(it) }
-            if (!blocked || !allowUserVerification) throw error
-            val verifiedHtml = FaselHDWebViewVerification.open(url)
-                ?: throw IllegalStateException("FaselHD requires a visible security check. Complete it and retry.", error)
-            if (FaselHDParser.isChallengePage(verifiedHtml)) throw IllegalStateException("FaselHD security verification was not completed.")
-            return verifiedHtml
+            if (!allowUserVerification) throw error
+            throw IllegalStateException("FaselHD request failed for $host: ${error.message}", error)
         }
 
         val html = response.text
@@ -74,10 +75,7 @@ class FaselHD : MainAPI() {
 
         if (challenge) {
             if (!allowUserVerification) throw IllegalStateException("FaselHD returned a protected response for a media request.")
-            val verifiedHtml = FaselHDWebViewVerification.open(url)
-                ?: throw IllegalStateException("FaselHD security check was canceled or unavailable.")
-            if (FaselHDParser.isChallengePage(verifiedHtml)) throw IllegalStateException("FaselHD security verification is still active.")
-            return verifiedHtml
+            throw IllegalStateException("FaselHD security challenge remains after Cloudflare session handling.")
         }
         if (response.code !in 200..299) {
             throw IllegalStateException("FaselHD returned HTTP " + response.code + " from " + host)
