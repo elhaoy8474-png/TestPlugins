@@ -92,11 +92,13 @@ class Asia2TVProviderV2 : MainAPI() {
         if (response.code !in 200..299) return null
         val document = response.document
         val title = cleanHeading(document).ifBlank { return null }
-        val poster = document.selectFirst("meta[property=og:image]")?.attr("content")
-            ?.takeIf { it.startsWith("http") }
-            ?: document.selectFirst("main img[src], main img[data-src]")?.let {
-                it.attr("data-src").ifBlank { it.attr("src") }.takeIf(String::isNotBlank)
-            }
+        val posterMeta: String? = document.selectFirst("meta[property=og:image]")?.attr("content")
+        val posterImage: org.jsoup.nodes.Element? = document.selectFirst("main img[src], main img[data-src]")
+        val poster: String? = posterMeta?.takeIf { it.startsWith("http") }
+            ?: if (posterImage != null) {
+                val imageUrl: String = posterImage.attr("data-src").ifBlank { posterImage.attr("src") }
+                imageUrl.takeIf { it.isNotBlank() }
+            } else null
         val plot = document.selectFirst("meta[name=description], meta[property=og:description]")
             ?.attr("content")?.takeIf { it.isNotBlank() }
 
@@ -192,9 +194,11 @@ internal object Asia2TVPageParser {
             if (title.isBlank() || title.length > 180) return@forEach
             val id = match.groupValues[2]
             val url = "https://www.asia2tv.com/$kind/$id"
-            val image = anchor.selectFirst("img")?.let {
-                it.attr("data-src").ifBlank { it.attr("src") }
-            }?.takeIf { it.startsWith("http") }
+            val imageElement: org.jsoup.nodes.Element? = anchor.selectFirst("img")
+            val imageUrl: String? = if (imageElement != null) {
+                imageElement.attr("data-src").ifBlank { imageElement.attr("src") }
+            } else null
+            val image: String? = imageUrl?.takeIf { it.startsWith("http") }
             result.putIfAbsent(url, CatalogEntry(title, url, image, kind))
         }
         return result.values.toList()
