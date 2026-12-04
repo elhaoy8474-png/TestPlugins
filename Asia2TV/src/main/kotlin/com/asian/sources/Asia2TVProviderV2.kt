@@ -30,8 +30,8 @@ class Asia2TVProviderV2 : MainAPI() {
     )
 
     override val mainPage = mainPageOf(
-        "$mainUrl/ar/series" to "المسلسلات",
-        "$mainUrl/ar/catalog?sort=latest" to "أحدث الأعمال"
+        "$mainUrl/series" to "المسلسلات",
+        "$mainUrl/catalog?sort=latest" to "أحدث الأعمال"
     )
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
@@ -52,7 +52,7 @@ class Asia2TVProviderV2 : MainAPI() {
     override suspend fun search(query: String): List<SearchResponse> {
         if (query.isBlank()) return emptyList()
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
-        val target = "$mainUrl/ar/catalog?q=$encoded&browse=1"
+        val target = "$mainUrl/catalog?q=$encoded&browse=1"
         val response = try { app.get(target, headers = headers) } catch (_: Exception) { return emptyList() }
         if (response.code !in 200..299) return emptyList()
         return Asia2TVPageParser.parseCatalog(response.document).mapNotNull { it.toSearchResponse() }
