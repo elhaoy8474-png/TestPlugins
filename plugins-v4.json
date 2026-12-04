@@ -184,5 +184,26 @@
     "description": "YouTube search and public video playback with available captions",
     "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/YouTube.cs3",
     "name": "YouTube"
+  },
+  {
+    "apiVersion": 1,
+    "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
+    "fileHash": "sha256-1fab01af06fa68920d14bc86dc36ae393ddfe42dd68a20cfd0d383de5e1232a4",
+    "fileSize": 19278,
+    "status": 1,
+    "language": "ar",
+    "authors": [
+      "elhaoy8474-png"
+    ],
+    "tvTypes": [
+      "TvSeries",
+      "Movie",
+      "AsianDrama"
+    ],
+    "version": 1,
+    "internalName": "Asia2TV",
+    "description": "Asia2TV — كتالوج وتفاصيل المسلسلات والأفلام الآسيوية",
+    "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/Asia2TV.cs3",
+    "name": "Asia2TV"
   }
 ]
