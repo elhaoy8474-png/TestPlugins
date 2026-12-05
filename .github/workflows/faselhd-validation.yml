@@ -12,6 +12,7 @@ on:
       - master
     paths:
       - 'FaselHD/**'
+      - 'FiveTV/**'
       - 'QFilm/**'
       - '.github/workflows/faselhd-validation.yml'
       - 'build.gradle.kts'
@@ -21,6 +22,7 @@ on:
       - master
     paths:
       - 'FaselHD/**'
+      - 'FiveTV/**'
       - '.github/workflows/faselhd-validation.yml'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
