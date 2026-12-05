@@ -53,6 +53,8 @@ jobs:
       - name: Run parser tests and build QFilm and FaselHD
         run: |
           chmod +x gradlew
+          # Remove stale module outputs before packaging FiveTV.
+          ./gradlew --no-daemon :FiveTV:clean
           ./gradlew --no-daemon --stacktrace :FaselHD:testDebugUnitTest :FaselHD:make :FiveTV:testDebugUnitTest :FiveTV:make :QFilm:testDebugUnitTest :QFilm:make
 
       - name: Publish verified FaselHD build and v4 index
@@ -74,9 +76,14 @@ jobs:
           plugins = [p for p in plugins if p.get("internalName") != "FaselHD"]
           plugins = [p for p in plugins if p.get("internalName") != "FiveTV"]
           five = Path("publish/FiveTV.cs3").read_bytes()
+          five_hash = hashlib.sha256(five).hexdigest()
+          previous = next((p for p in json.loads(manifest_path.read_text(encoding="utf-8")) if p.get("internalName") == "FiveTV"), None)
+          previous_hash = (previous or {}).get("fileHash", "").removeprefix("sha256-")
+          if previous_hash and five_hash == previous_hash:
+              raise SystemExit("FiveTV package is byte-identical to the previously published artifact; refusing to publish v3 without changed code.")
           plugins.append({
               "iconUrl": "https://www.5tv.rest/favicon.ico",
-              "fileHash": "sha256-" + hashlib.sha256(five).hexdigest(),
+              "fileHash": "sha256-" + five_hash,
               "apiVersion": 1,
               "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
               "fileSize": len(five),
