@@ -185,6 +185,28 @@
         "name": "Asia2TV"
     },
     {
+        "iconUrl": "https://www.5tv.rest/favicon.ico",
+        "fileHash": "sha256-0f11e16acaa680549cc6acfa886ee37238ce695166a80302b39c3ec35e45ca1d",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
+        "fileSize": 25792,
+        "status": 1,
+        "language": "ar",
+        "authors": [
+            "elhaoy8474-png"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Anime"
+        ],
+        "version": 2,
+        "internalName": "FiveTV",
+        "description": "FiveTV - أقسام المسلسلات والأفلام والأنمي والحلقات مع استخراج السيرفرات العامة",
+        "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FiveTV.cs3",
+        "name": "FiveTV"
+    },
+    {
         "iconUrl": "https://static.faselhdcdn.com/wp-content/uploads/2022/06/logo-1.png",
         "fileHash": "sha256-73887258986cb061857347a80432cb85886eb50c7458c1dea53ca217fa0d15f3",
         "apiVersion": 1,
