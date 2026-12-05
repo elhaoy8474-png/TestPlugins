@@ -107,34 +107,34 @@ internal class FaselHDPlayback(
                     })();
                 """.trimIndent()
                 val resolved = WebViewResolver(
-                    interceptUrl = Regex("""\.m3u8(?:$|[?#])"""),
+                    interceptUrl = Regex("""\.(?:m3u8|mp4)(?:$|[?#])""", RegexOption.IGNORE_CASE),
                     script = autoPlayScript,
+                    useOkhttp = false,
                     timeout = 45_000L
                 ).resolveUsingWebView(
                     requestCreator("GET", playerUrl, referer = episodeUrl)
                 ).first
                 val streamUrl = resolved?.url?.toString()?.takeIf { it.startsWith("http") }
                     ?: return false
-                val generated = M3u8Helper.generateM3u8(
-                    name,
-                    streamUrl,
-                    referer = playerUrl,
-                    headers = mapOf("User-Agent" to desktopUa, "Origin" to mainUrl)
-                )
-                if (generated.isEmpty()) {
-                    callback(
-                        newExtractorLink(
-                            source = name,
-                            name = "$name - HLS",
-                            url = streamUrl,
-                            type = ExtractorLinkType.M3U8
-                        ) {
+                val streamHeaders = mapOf("User-Agent" to desktopUa, "Referer" to playerUrl, "Origin" to mainUrl)
+                if (streamUrl.contains(".mp4", true)) {
+                    callback(newExtractorLink(name, "$name MP4", streamUrl, ExtractorLinkType.VIDEO) {
+                        referer = playerUrl
+                        quality = Qualities.Unknown.value
+                        headers = streamHeaders
+                    })
+                } else {
+                    val generated = M3u8Helper.generateM3u8(
+                        name, streamUrl, referer = playerUrl, headers = streamHeaders
+                    )
+                    if (generated.isEmpty()) {
+                        callback(newExtractorLink(name, "$name - HLS", streamUrl, ExtractorLinkType.M3U8) {
                             referer = playerUrl
                             quality = Qualities.Unknown.value
-                            headers = mapOf("User-Agent" to desktopUa, "Origin" to mainUrl)
-                        }
-                    )
-                } else generated.forEach(callback)
+                            headers = streamHeaders
+                        })
+                    } else generated.forEach(callback)
+                }
                 true
             } catch (_: Exception) {
                 false
@@ -222,15 +222,21 @@ internal class FaselHDPlayback(
         val document = Jsoup.parse(episodeHtml, data)
         val playerUrls = linkedSetOf<String>()
         document.select(
-            "[name=player_iframe][data-src], iframe[src], iframe[data-src], [data-src*='video_player']"
+            "[name=player_iframe][data-src], iframe[name=player_iframe], iframe[src], iframe[data-src], [data-src*='video_player']"
         ).forEach { element ->
-            val raw = element.attr("data-src")
-                .ifBlank { element.attr("src") }
-                .trim()
+            val raw = element.attr("data-src").ifBlank { element.attr("src") }.trim()
             if (raw.isBlank()) return@forEach
             val playerUrl = absoluteUrl(raw)
-            if (playerUrl.startsWith(mainUrl) && playerUrl.contains("video_player")) {
-                playerUrls.add(playerUrl)
+            if (playerUrl.startsWith(mainUrl) && playerUrl.contains("video_player")) playerUrls.add(playerUrl)
+        }
+        // The working FaselHDX implementation exposes alternate servers as
+        // onclick URLs in the server tabs, not necessarily as iframe elements.
+        document.select("ul.tabs-ul li[onclick], li[onclick*='video_player']").forEach { item ->
+            val raw = Regex("""(https?://[^'\"\\s]*video_player[^'\"\\s]*)""")
+                .find(item.attr("onclick"))?.groupValues?.getOrNull(1).orEmpty()
+            if (raw.isNotBlank()) {
+                val playerUrl = absoluteUrl(raw)
+                if (playerUrl.startsWith(mainUrl)) playerUrls.add(playerUrl)
             }
         }
 

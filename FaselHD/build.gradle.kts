@@ -1,9 +1,9 @@
-version = 12
+version = 13
 
 cloudstream {
     language = "ar"
     authors = listOf("elhaoy8474-png")
-    description = "FaselHD v12 - compact verification dialog with cancel control"
+    description = "FaselHD v13 - shared Cloudflare session and multi-server WebView playback"
     status = 3
     tvTypes = listOf("Movie", "TvSeries", "Anime")
     iconUrl = "https://static.faselhdcdn.com/wp-content/uploads/2022/06/logo-1.png"

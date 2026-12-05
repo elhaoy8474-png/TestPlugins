@@ -7,7 +7,7 @@ import com.lagradost.cloudstream3.plugins.Plugin
 @CloudstreamPlugin
 class AsianSourcesPlugin : Plugin() {
     override fun load(context: Context) {
-        registerMainAPI(Asia2TVProvider())
+        registerMainAPI(Asia2TVProviderV2())
         registerMainAPI(FiveTVProvider())
         registerMainAPI(CimaLightAsianProvider())
         registerMainAPI(AsiaShowProvider())

@@ -1,4 +1,4 @@
-version = 1
+version = 2
 
 cloudstream {
     language = "ar"
@@ -6,4 +6,8 @@ cloudstream {
     description = "Asia2TV, FiveTV, CimaLight Asian and AsiaShow providers"
     status = 1
     tvTypes = listOf("TvSeries", "Movie", "AsianDrama", "Anime")
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
 }
