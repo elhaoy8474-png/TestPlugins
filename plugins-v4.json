@@ -200,7 +200,7 @@
             "Movie",
             "Anime"
         ],
-        "version": 2,
+        "version": 3,
         "internalName": "FiveTV",
         "description": "FiveTV - أقسام المسلسلات والأفلام والأنمي والحلقات مع استخراج السيرفرات العامة",
         "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FiveTV.cs3",
