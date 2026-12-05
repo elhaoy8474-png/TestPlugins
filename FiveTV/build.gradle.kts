@@ -8,3 +8,7 @@ cloudstream {
     tvTypes = listOf("TvSeries", "Movie", "Anime")
     iconUrl = "https://www.5tv.rest/favicon.ico"
 }
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+}
