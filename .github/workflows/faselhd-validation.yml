@@ -51,7 +51,7 @@ jobs:
       - name: Run parser tests and build QFilm and FaselHD
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace :FaselHD:testDebugUnitTest :FaselHD:make :QFilm:testDebugUnitTest :QFilm:make
+          ./gradlew --no-daemon --stacktrace :FaselHD:testDebugUnitTest :FaselHD:make :FiveTV:testDebugUnitTest :FiveTV:make :QFilm:testDebugUnitTest :QFilm:make
 
       - name: Publish verified FaselHD build and v4 index
         if: (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/asia2tv-playback-reliability')) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
@@ -61,6 +61,7 @@ jobs:
           set -euo pipefail
           git clone --depth 1 --branch builds "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" publish
           cp FaselHD/build/FaselHD.cs3 publish/FaselHD.cs3
+          cp FiveTV/build/FiveTV.cs3 publish/FiveTV.cs3
           python3 - <<'PY'
           import hashlib, json
           from pathlib import Path
@@ -69,6 +70,24 @@ jobs:
           manifest_path = Path("publish/plugins-v4.json")
           plugins = json.loads(manifest_path.read_text(encoding="utf-8"))
           plugins = [p for p in plugins if p.get("internalName") != "FaselHD"]
+          plugins = [p for p in plugins if p.get("internalName") != "FiveTV"]
+          five = Path("publish/FiveTV.cs3").read_bytes()
+          plugins.append({
+              "iconUrl": "https://www.5tv.rest/favicon.ico",
+              "fileHash": "sha256-" + hashlib.sha256(five).hexdigest(),
+              "apiVersion": 1,
+              "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
+              "fileSize": len(five),
+              "status": 1,
+              "language": "ar",
+              "authors": ["elhaoy8474-png"],
+              "tvTypes": ["TvSeries", "Movie", "Anime"],
+              "version": 2,
+              "internalName": "FiveTV",
+              "description": "FiveTV - أقسام المسلسلات والأفلام والأنمي والحلقات مع استخراج السيرفرات العامة",
+              "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FiveTV.cs3",
+              "name": "FiveTV"
+          })
           plugins.append({
               "iconUrl": "https://static.faselhdcdn.com/wp-content/uploads/2022/06/logo-1.png",
               "fileHash": "sha256-" + hashlib.sha256(raw).hexdigest(),
@@ -90,7 +109,7 @@ jobs:
           cd publish
           git config user.email "actions@github.com"
           git config user.name "GitHub Actions"
-          git add FaselHD.cs3 plugins-v4.json
+          git add FaselHD.cs3 FiveTV.cs3 plugins-v4.json
           git commit -m "Publish verified FaselHD CloudStream build"
           git push origin builds
 
