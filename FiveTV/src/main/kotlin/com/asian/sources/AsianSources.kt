@@ -205,7 +205,7 @@ abstract class AsianSiteProvider : MainAPI() {
         targets.add(pageUrl)
         doc.select("iframe[src], iframe[data-src], video[src], video source[src], " +
             "a[href*=/embed/], a[href*=player], a[href*=watch], " +
-            "button[data-server-url], a[data-server-url], link[itemprop=embedUrl][href], " +
+            "button[data-server-url], a[data-server-url], .ftv-download-server__button[href], link[itemprop=embedUrl][href], " +
             "[data-etk-hosted-src], [data-etk-hosted-entry], [data-etk-src], " +
             "[data-link], [data-url], [data-src], [data-embed]").forEach { el ->
             val attrs = listOf("data-server-url", "data-etk-hosted-src", "data-etk-hosted-entry",
@@ -328,12 +328,21 @@ class FiveTVProvider : AsianSiteProvider() {
         if (response.code !in 200..299) return false
         val doc = response.document
         val servers = LinkedHashSet<String>()
-        doc.select("[data-server-url], .ftv-media-servers a[href], .ftv-media-servers iframe[src]")
+        // FiveTV exposes additional public mirrors in a separate download section.
+        // Some of these hosts are supported by CloudStream even when the primary player host is not.
+        doc.select(".ftv-download-server__button[href]").forEach { anchor ->
+            val href = anchor.attr("href").trim()
+            if (href.startsWith("https://", true) || href.startsWith("http://", true)) {
+                decodeCandidate(href)?.let { servers.add(it) }
+            }
+        }
+        doc.select("[data-server-url], .ftv-media-servers a[href], .ftv-media-servers iframe[src], .ftv-download-server__button[href]")
             .filter { !it.hasAttr("data-server-vip") || it.attr("data-server-vip") == "0" }
             .forEach { element ->
                 val raw = element.attr("data-server-url")
                     .ifBlank { element.attr("href") }
                     .ifBlank { element.attr("src") }
+                    .ifBlank { element.attr("data-src") }
                 val candidate = decodeCandidate(raw) ?: raw.takeIf { it.startsWith("/") }?.let { fixUrl(it) }
                 if (!candidate.isNullOrBlank() && candidate.startsWith("http")) servers.add(candidate)
             }
