@@ -3,6 +3,6 @@
   "description": "مستودع إضافات CloudStream: QFilm وFaselHD وCimaClub وViu وWeTV وAhwakTV وAlooyTV وغيرها",
   "manifestVersion": 1,
   "pluginLists": [
-    "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/fa6c46576e54327c57663e0d000a63f705e07fd8/plugins-v4.json"
+    "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/5db268eafa8dd4464f492742a92ee3fb319038a2/plugins-v4.json"
   ]
 }
