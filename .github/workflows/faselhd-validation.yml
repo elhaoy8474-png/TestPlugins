@@ -84,7 +84,7 @@ jobs:
               "language": "ar",
               "authors": ["elhaoy8474-png"],
               "tvTypes": ["TvSeries", "Movie", "Anime"],
-              "version": 2,
+              "version": 3,
               "internalName": "FiveTV",
               "description": "FiveTV - أقسام المسلسلات والأفلام والأنمي والحلقات مع استخراج السيرفرات العامة",
               "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FiveTV.cs3",
@@ -112,8 +112,12 @@ jobs:
           git config user.email "actions@github.com"
           git config user.name "GitHub Actions"
           git add FaselHD.cs3 FiveTV.cs3 plugins-v4.json
-          git commit -m "Publish verified FaselHD CloudStream build"
-          git push origin builds
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish verified FaselHD and FiveTV CloudStream builds"
+            git push origin builds
+          else
+            echo "Plugin artifacts and manifest are already current."
+          fi
 
           # Pin repo.json to the exact commit containing the freshly computed
           # plugin index. A second commit avoids a self-referential commit hash.
@@ -129,5 +133,9 @@ jobs:
           }
           EOF
           git add repo.json
-          git commit -m "Pin repository index to verified FaselHD manifest"
-          git push origin builds
+          if ! git diff --cached --quiet; then
+            git commit -m "Pin repository index to verified plugin manifest"
+            git push origin builds
+          else
+            echo "Repository index is already pinned to the current manifest."
+          fi
