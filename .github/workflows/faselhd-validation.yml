@@ -67,7 +67,7 @@ jobs:
           cp FaselHD/build/FaselHD.cs3 publish/FaselHD.cs3
           cp FiveTV/build/FiveTV.cs3 publish/FiveTV.cs3
           python3 - <<'PY'
-          import hashlib, json
+          import hashlib, json, zipfile
           from pathlib import Path
           artifact = Path("publish/FaselHD.cs3")
           raw = artifact.read_bytes()
@@ -77,10 +77,14 @@ jobs:
           plugins = [p for p in plugins if p.get("internalName") != "FiveTV"]
           five = Path("publish/FiveTV.cs3").read_bytes()
           five_hash = hashlib.sha256(five).hexdigest()
-          previous = next((p for p in json.loads(manifest_path.read_text(encoding="utf-8")) if p.get("internalName") == "FiveTV"), None)
-          previous_hash = (previous or {}).get("fileHash", "").removeprefix("sha256-")
-          if previous_hash and five_hash == previous_hash:
-              raise SystemExit("FiveTV package is byte-identical to the previously published artifact; refusing to publish v3 without changed code.")
+          # The feature-branch build may already have published the corrected
+          # binary while plugins-v4.json still advertises v2. Verify the actual
+          # executable DEX payload, not just whether its hash differs.
+          with zipfile.ZipFile("publish/FiveTV.cs3") as package:
+              dex = package.read("classes.dex")
+          if b"ftv-download-server__button" not in dex:
+              raise SystemExit("FiveTV package is missing the download-server resolver code in classes.dex.")
+          print(f"Verified FiveTV DEX payload; size={len(five)} sha256={five_hash}")
           plugins.append({
               "iconUrl": "https://www.5tv.rest/favicon.ico",
               "fileHash": "sha256-" + five_hash,
