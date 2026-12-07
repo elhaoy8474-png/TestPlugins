@@ -1,8 +1,8 @@
 name: Validate Provider Parsers
 
 concurrency:
-  group: faselhd-validation-${{ github.ref }}
-  cancel-in-progress: true
+  group: cloudstream-publish-${{ github.repository }}
+  cancel-in-progress: false
 
 on:
   push:
@@ -56,6 +56,35 @@ jobs:
           # Remove stale module outputs before packaging FiveTV.
           ./gradlew --no-daemon :FiveTV:clean
           ./gradlew --no-daemon --stacktrace :FaselHD:testDebugUnitTest :FaselHD:make :FiveTV:testDebugUnitTest :FiveTV:make :QFilm:testDebugUnitTest :QFilm:make
+          set -euo pipefail
+          mkdir -p verification-artifacts
+          cp FiveTV/build/FiveTV.cs3 verification-artifacts/FiveTV.cs3
+          python3 - <<'PY'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          package = Path('verification-artifacts/FiveTV.cs3')
+          with zipfile.ZipFile(package) as archive:
+              manifest = json.loads(archive.read('manifest.json'))
+              dex = archive.read('classes.dex')
+          if manifest.get('version') != 3:
+              raise SystemExit('Expected FiveTV v3 package; found ' + repr(manifest))
+          if 'FiveTV' not in str(manifest.get('pluginClassName', '')):
+              raise SystemExit('Unexpected FiveTV plugin class: ' + repr(manifest))
+          if b'ftv-download-server__button' not in dex:
+              raise SystemExit('FiveTV package is missing the download-server resolver in classes.dex')
+          digest = hashlib.sha256(package.read_bytes()).hexdigest()
+          Path('verification-artifacts/FiveTV-SHA256.txt').write_text(digest + '  FiveTV.cs3\\n')
+          print('FiveTV package verified: version=' + str(manifest['version']) + ' bytes=' + str(package.stat().st_size) + ' sha256=' + digest)
+          PY
+
+
+      - name: Upload verified FiveTV package
+        uses: actions/upload-artifact@v4
+        with:
+          name: FiveTV-Verified-${{ github.run_number }}
+          path: verification-artifacts/*
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Publish verified FaselHD build and v4 index
         if: (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/asia2tv-playback-reliability')) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
@@ -66,6 +95,8 @@ jobs:
           git clone --depth 1 --branch builds "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" publish
           cp FaselHD/build/FaselHD.cs3 publish/FaselHD.cs3
           cp FiveTV/build/FiveTV.cs3 publish/FiveTV.cs3
+          cmp FiveTV/build/FiveTV.cs3 publish/FiveTV.cs3
+          sha256sum FiveTV/build/FiveTV.cs3 publish/FiveTV.cs3
           python3 - <<'PY'
           import hashlib, json, zipfile
           from pathlib import Path
