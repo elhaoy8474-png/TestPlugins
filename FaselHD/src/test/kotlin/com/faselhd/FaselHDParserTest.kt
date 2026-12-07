@@ -391,4 +391,26 @@ class FaselHDParserTest {
         assertTrue(FaselHDParser.parseCards(challenge, "https://www.faselhd.cc/main").isEmpty())
     }
 
+    @Test
+    fun liveAjaxSearchResultsWithoutPosterAreNotDiscarded() {
+        val html = """
+            <div class="result">
+                <a href="/movies/search-result-one">
+                    <h3 class="h4">نتيجة بحث بدون صورة</h3>
+                </a>
+            </div>
+            <div class="search-item">
+                <a href="/series/search-result-two" title="نتيجة مسلسل">
+                    <span>نتيجة مسلسل</span>
+                </a>
+            </div>
+        """.trimIndent()
+
+        val cards = FaselHDParser.parseCards(html, "https://www.faselhd.cc")
+
+        assertEquals(2, cards.size)
+        assertTrue(cards.any { it.isMovie && it.title == "نتيجة بحث بدون صورة" })
+        assertTrue(cards.any { !it.isMovie && it.title == "نتيجة مسلسل" })
+    }
+
 }
