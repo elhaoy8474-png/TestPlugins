@@ -107,10 +107,10 @@
     },
     {
         "iconUrl": "https://static.faselhdcdn.com/wp-content/uploads/2022/06/logo-1.png",
-        "fileHash": "sha256-73887258986cb061857347a80432cb85886eb50c7458c1dea53ca217fa0d15f3",
+        "fileHash": "sha256-7ed096b94493ed74a2792973b9bb176e88cbd2b15645755a5ea7c8909643c49c",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-        "fileSize": 49382,
+        "fileSize": 50972,
         "status": 3,
         "language": "ar",
         "authors": [
@@ -129,10 +129,10 @@
     },
     {
         "iconUrl": "https://www.5tv.rest/favicon.ico",
-        "fileHash": "sha256-42966e2af918134a8dcd692458d5d14698a19e11aac24bad7ded6d8c4274f52e",
+        "fileHash": "sha256-4ce668f72a9409b1254a8216c22e4ea9e4305ba0140db9dd6d7d0f133132a634",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-        "fileSize": 26044,
+        "fileSize": 26724,
         "status": 1,
         "language": "ar",
         "authors": [
