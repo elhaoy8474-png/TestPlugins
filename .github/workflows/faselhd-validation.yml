@@ -66,8 +66,8 @@ jobs:
           with zipfile.ZipFile(package) as archive:
               manifest = json.loads(archive.read('manifest.json'))
               dex = archive.read('classes.dex')
-          if manifest.get('version') != 3:
-              raise SystemExit('Expected FiveTV v3 package; found ' + repr(manifest))
+          if manifest.get('version') != 4:
+              raise SystemExit('Expected FiveTV v4 package; found ' + repr(manifest))
           if 'FiveTV' not in str(manifest.get('pluginClassName', '')):
               raise SystemExit('Unexpected FiveTV plugin class: ' + repr(manifest))
           if b'ftv-download-server__button' not in dex:
@@ -126,9 +126,9 @@ jobs:
               "language": "ar",
               "authors": ["elhaoy8474-png"],
               "tvTypes": ["TvSeries", "Movie", "Anime"],
-              "version": 3,
+              "version": 4,
               "internalName": "FiveTV",
-              "description": "FiveTV - أقسام المسلسلات والأفلام والأنمي والحلقات مع استخراج السيرفرات العامة",
+              "description": "FiveTV v4 - expanded playback and download mirror discovery",
               "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FiveTV.cs3",
               "name": "FiveTV"
           })
@@ -142,9 +142,9 @@ jobs:
               "language": "ar",
               "authors": ["elhaoy8474-png"],
               "tvTypes": ["Movie", "TvSeries", "Anime"],
-              "version": 13,
+              "version": 14,
               "internalName": "FaselHD",
-              "description": "FaselHD v13 - shared Cloudflare session and multi-server HLS/MP4 playback",
+              "description": "FaselHD v14 - redirect-aware WordPress live search, shared Cloudflare session and multi-server HLS/MP4 playback",
               "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FaselHD.cs3",
               "name": "FaselHD"
           })

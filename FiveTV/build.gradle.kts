@@ -1,9 +1,9 @@
-version = 3
+version = 4
 
 cloudstream {
     language = "ar"
     authors = listOf("elhaoy8474-png")
-    description = "FiveTV - أقسام المسلسلات والأفلام والأنمي والحلقات مع استخراج السيرفرات العامة"
+    description = "FiveTV v4 - expanded playback and download mirror discovery"
     status = 1
     tvTypes = listOf("TvSeries", "Movie", "Anime")
     iconUrl = "https://www.5tv.rest/favicon.ico"
