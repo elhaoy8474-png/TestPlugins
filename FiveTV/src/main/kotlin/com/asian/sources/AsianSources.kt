@@ -2,6 +2,8 @@ package com.asian.sources
 
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import com.lagradost.cloudstream3.utils.newExtractorLink
 import com.lagradost.cloudstream3.utils.loadExtractor
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
@@ -251,7 +253,9 @@ abstract class AsianSiteProvider : MainAPI() {
 }
 
 class FiveTVProvider : AsianSiteProvider() {
-    override var mainUrl = "https://5tv.rest"
+    // Verified current FiveTV host; 5tv.rest is obsolete.
+    override var mainUrl = "https://new61.5tv.lol"
+    override val searchPath: (String) -> String = { "/search/?q=" + URLEncoder.encode(it, "UTF-8") }
     override var name = "FiveTV"
     override val homeSections = listOf(
         "/" to "الرئيسية",
@@ -319,27 +323,101 @@ class FiveTVProvider : AsianSiteProvider() {
         }
     }
 
+    private fun isDirectMedia(url: String): Boolean =
+        Regex("""(?i)\.(m3u8|mp4|mpd)(?:[?#]|$)""").containsMatchIn(url)
+
+    private fun isSubtitle(url: String): Boolean =
+        Regex("""(?i)\.(srt|vtt)(?:[?#]|$)""").containsMatchIn(url)
+
+    private fun directLink(url: String, referer: String, callback: (ExtractorLink) -> Unit) {
+        val type = when {
+            url.contains(".m3u8", true) -> ExtractorLinkType.M3U8
+            url.contains(".mpd", true) -> ExtractorLinkType.DASH
+            else -> ExtractorLinkType.VIDEO
+        }
+        callback(newExtractorLink(source = name, name = name, url = url, type = type) {
+            this.referer = referer
+        })
+    }
+
+    private suspend fun collectFiveTVPage(
+        pageUrl: String,
+        depth: Int,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit,
+        visited: MutableSet<String>
+    ): Boolean {
+        if (depth > 1 || !visited.add(pageUrl)) return false
+        val response = runCatching { app.get(pageUrl, referer = mainUrl) }.getOrNull() ?: return false
+        if (response.code !in 200..299) return false
+        val document = org.jsoup.Jsoup.parse(response.text, pageUrl)
+        val candidates = LinkedHashSet<String>()
+        val attributes = listOf(
+            "data-server-url", "data-url", "data-link", "data-embed",
+            "data-src", "data-lazy-src", "src", "href"
+        )
+        document.select(
+            "iframe[src], iframe[data-src], video[src], video source[src], source[src], " +
+                "a[href], [data-server-url], [data-url], [data-link], [data-embed], " +
+                "[data-src], [data-lazy-src]"
+        ).forEach { element ->
+            attributes.forEach attributeLoop@ { attribute ->
+                val raw = element.attr(attribute).trim()
+                if (raw.isBlank() || raw.startsWith("javascript:", true) ||
+                    raw.startsWith("data:", true) || raw.startsWith("mailto:", true)) return@attributeLoop
+                val absolute = runCatching { java.net.URI(pageUrl).resolve(raw).toString() }
+                    .getOrDefault(raw)
+                if (absolute.startsWith("http://", true) || absolute.startsWith("https://", true)) {
+                    candidates.add(absolute.trimEnd('"', '\'', ')', ';', ','))
+                }
+            }
+        }
+
+        // Public player pages may expose a direct stream in script configuration.
+        val html = response.text.replace("\\/", "/").replace("\\u0026", "&")
+        Regex("""(?i)https?://[^\s"'<>]+\.(?:m3u8|mp4|mpd)(?:\?[^\s"'<>]*)?""")
+            .findAll(html).forEach { candidates.add(it.value.trimEnd('"', '\'', ')', ';', ',')) }
+
+        var found = false
+        for (candidate in candidates) {
+            if (isSubtitle(candidate)) {
+                runCatching { subtitleCallback(newSubtitleFile(lang = "ar", url = candidate)) }
+                continue
+            }
+            if (candidate.contains("youtube.com", true) || candidate.contains("youtu.be", true) ||
+                candidate.contains("facebook.com", true) || candidate.contains("telegram", true)) continue
+
+            when {
+                isDirectMedia(candidate) -> {
+                    runCatching { directLink(candidate, pageUrl, callback); found = true }
+                }
+                depth < 1 && runCatching {
+                    java.net.URI(candidate).host.equals(java.net.URI(mainUrl).host, true)
+                }.getOrDefault(false) -> {
+                    if (collectFiveTVPage(candidate, depth + 1, subtitleCallback, callback, visited)) found = true
+                }
+                else -> {
+                    val extracted = runCatching {
+                        loadExtractor(candidate, pageUrl, subtitleCallback, callback)
+                    }.getOrDefault(false)
+                    if (extracted) found = true
+                }
+            }
+        }
+        return found
+    }
+
     override suspend fun loadLinks(
         data: String, isCasting: Boolean,
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val response = app.get(data, referer = mainUrl)
-        if (response.code !in 200..299) return false
-        val doc = response.document
-        // FiveTV places playback iframes and download mirrors in different
-        // containers. Parse both, including data-url/data-src variants.
-        val servers = LinkedHashSet(FiveTVParsing.serverUrls(response.text, data))
-        var found = false
-        for (server in servers) {
-            runCatching {
-                loadExtractor(server, data, subtitleCallback) {
-                    found = true
-                    callback(it)
-                }
-            }
+        if (data.isBlank()) return false
+        if (isDirectMedia(data)) {
+            runCatching { directLink(data, mainUrl, callback) }
+            return true
         }
-        return if (found) true else extractPublicLinks(data, subtitleCallback, callback)
+        return collectFiveTVPage(data, 0, subtitleCallback, callback, LinkedHashSet())
     }
 }
 
