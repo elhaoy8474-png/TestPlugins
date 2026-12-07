@@ -43,14 +43,14 @@ internal object FiveTVParsing {
             "video source[src]"
         ).joinToString(",")
         val urls = LinkedHashSet<String>()
-        document.select(selectors).forEach { element ->
+        document.select(selectors).forEach elementLoop@ { element ->
             if (element.attr("data-server-vip") == "1" ||
-                element.parents().any { it.attr("data-server-vip") == "1" }) return@forEach
+                element.parents().any { it.attr("data-server-vip") == "1" }) return@elementLoop
             listOf("data-server-url", "data-url", "data-link", "data-src", "href", "src")
-                .forEach { attribute ->
+                .forEach attributeLoop@ { attribute ->
                     val raw = element.attr(attribute).trim()
                     if (raw.isBlank() || raw.startsWith("javascript:", true) ||
-                        raw.startsWith("data:", true) || raw.startsWith("mailto:", true)) return@forEach
+                        raw.startsWith("data:", true) || raw.startsWith("mailto:", true)) return@attributeLoop
                     val absolute = runCatching { URI(baseUrl).resolve(raw).toString() }.getOrDefault(raw)
                     if (absolute.startsWith("http://", true) || absolute.startsWith("https://", true)) {
                         val lower = absolute.lowercase()
