@@ -327,25 +327,9 @@ class FiveTVProvider : AsianSiteProvider() {
         val response = app.get(data, referer = mainUrl)
         if (response.code !in 200..299) return false
         val doc = response.document
-        val servers = LinkedHashSet<String>()
-        // FiveTV exposes additional public mirrors in a separate download section.
-        // Some of these hosts are supported by CloudStream even when the primary player host is not.
-        doc.select(".ftv-download-server__button[href]").forEach { anchor ->
-            val href = anchor.attr("href").trim()
-            if (href.startsWith("https://", true) || href.startsWith("http://", true)) {
-                decodeCandidate(href)?.let { servers.add(it) }
-            }
-        }
-        doc.select("[data-server-url], .ftv-media-servers a[href], .ftv-media-servers iframe[src], .ftv-download-server__button[href]")
-            .filter { !it.hasAttr("data-server-vip") || it.attr("data-server-vip") == "0" }
-            .forEach { element ->
-                val raw = element.attr("data-server-url")
-                    .ifBlank { element.attr("href") }
-                    .ifBlank { element.attr("src") }
-                    .ifBlank { element.attr("data-src") }
-                val candidate = decodeCandidate(raw) ?: raw.takeIf { it.startsWith("/") }?.let { fixUrl(it) }
-                if (!candidate.isNullOrBlank() && candidate.startsWith("http")) servers.add(candidate)
-            }
+        // FiveTV places playback iframes and download mirrors in different
+        // containers. Parse both, including data-url/data-src variants.
+        val servers = LinkedHashSet(FiveTVParsing.serverUrls(response.text, data))
         var found = false
         for (server in servers) {
             runCatching {

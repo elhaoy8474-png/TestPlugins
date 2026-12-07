@@ -139,26 +139,66 @@ class FaselHD : MainAPI() {
         return newHomePageResponse(request.name, cards, nextPage)
     }
 
+    private suspend fun resolveSearchBaseUrl(): String {
+        val current = mainUrl.trimEnd('/')
+        return try {
+            val response = app.get(
+                "$current/",
+                headers = requestHeaders("$current/"),
+                allowRedirects = true,
+                interceptor = cloudflareKiller
+            )
+            val finalUri = URI(response.url)
+            val host = finalUri.host ?: return current
+            val resolved = (finalUri.scheme ?: "https") + "://" + host +
+                if (finalUri.port > 0) ":${finalUri.port}" else ""
+            if (resolved.startsWith("http") && resolved != current) mainUrl = resolved
+            mainUrl.trimEnd('/')
+        } catch (_: Exception) {
+            current
+        }
+    }
+
     override suspend fun search(query: String): List<SearchResponse> {
         if (query.isBlank()) return emptyList()
+        val base = resolveSearchBaseUrl()
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val url = "$mainUrl/?s=$encoded"
-        val html = try {
-            fetchText(url)
+        val url = "$base/?s=$encoded"
+        val searchResponse = try {
+            app.get(
+                url,
+                headers = requestHeaders(url, mapOf("Referer" to "$base/")),
+                allowRedirects = true,
+                interceptor = cloudflareKiller
+            )
         } catch (error: Exception) {
             error.printStackTrace()
-            return emptyList()
+            null
         }
-        val pageResults = parseCards(html, url)
+        val finalSearchUrl = searchResponse?.url?.takeIf { it.startsWith("http") } ?: url
+        val pageResults = searchResponse?.takeIf { it.code in 200..299 }
+            ?.text
+            ?.takeIf { !FaselHDParser.isChallengePage(it) }
+            ?.let { parseCards(it, finalSearchUrl) }
+            .orEmpty()
         if (pageResults.isNotEmpty()) return pageResults
 
-        // The primary cs-ar reference uses FaselHD's public WordPress live-search
-        // action when the normal ?s= page has no result cards.
+        // Match the working CS-AR flow: query the public dtc_live WordPress
+        // action with its AJAX headers when the normal search page is empty.
         return try {
-            val ajaxUrl = "$mainUrl/wp-admin/admin-ajax.php"
+            val ajaxUrl = "$base/wp-admin/admin-ajax.php"
+            val ajaxHeaders = requestHeaders(
+                ajaxUrl,
+                mapOf(
+                    "Referer" to finalSearchUrl,
+                    "Origin" to base,
+                    "X-Requested-With" to "XMLHttpRequest",
+                    "Accept" to "text/html, */*; q=0.01"
+                )
+            )
             val ajaxResponse = app.post(
                 ajaxUrl,
-                headers = requestHeaders(ajaxUrl, mapOf("Referer" to url)),
+                headers = ajaxHeaders,
                 data = mapOf("action" to "dtc_live", "trsearch" to query)
             )
             val ajaxHtml = ajaxResponse.text
@@ -168,7 +208,7 @@ class FaselHD : MainAPI() {
                         ajaxResponse.code + ")."
                 )
             }
-            parseCards(ajaxHtml, url)
+            parseCards(ajaxHtml, finalSearchUrl)
         } catch (error: Exception) {
             error.printStackTrace()
             emptyList()

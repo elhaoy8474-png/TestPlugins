@@ -1,8 +1,8 @@
 name: Build
 
 concurrency:
-  group: build-v2
-  cancel-in-progress: true
+  group: cloudstream-publish-${{ github.repository }}
+  cancel-in-progress: false
 
 on:
   workflow_dispatch:

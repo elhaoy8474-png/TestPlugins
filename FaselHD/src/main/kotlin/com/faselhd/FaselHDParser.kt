@@ -109,7 +109,7 @@ internal object FaselHDParser {
         // FaselHD search results use .postDiv cards. The title (.h1) can be
         // a sibling of the image link, not a descendant of the anchor itself.
         // Parse the whole card first, then fall back to generic linked cards.
-        val postCards = document.select(".postDiv")
+        val postCards = document.select(".postDiv, .result, .search-item, .search-result, article")
         // The live /main page uses .blockMovie wrappers. Titles may be siblings
         // of the poster link, so parse the wrapper instead of only the anchor.
         val blockMovieCards = document.select(".blockMovie")
@@ -131,11 +131,6 @@ internal object FaselHDParser {
             val url = absoluteUrl(baseUrl, href).substringBefore("#")
             val path = try { URI(url).path.orEmpty() } catch (_: Exception) { "" }
             val kind = classify(path) ?: return@forEach
-
-            val image = candidate.selectFirst("img")
-                ?: anchor.selectFirst("img")
-                ?: anchor.parent()?.selectFirst("img")
-            if (image == null) return@forEach
 
             val title = candidate.selectFirst(".h1, .title, .h2, .h3, .h4, .h5")
                 ?.text()?.trim().orEmpty()
