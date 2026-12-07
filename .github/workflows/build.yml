@@ -17,6 +17,7 @@ on:
       - dramabox-diagnostic-v4
       - feature/faselhd-provider
       - feature/asia2tv-playback-reliability
+      - feature/faselhd14-fivetv4
     paths-ignore:
       - '*.md'
 
