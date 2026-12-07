@@ -132,9 +132,6 @@ internal object FaselHDParser {
             val path = try { URI(url).path.orEmpty() } catch (_: Exception) { "" }
             val kind = classify(path) ?: return@forEach
 
-            val image = candidate.selectFirst("img")
-                ?: anchor.selectFirst("img")
-                ?: anchor.parent()?.selectFirst("img")
             val title = candidate.selectFirst(".h1, .title, .h2, .h3, .h4, .h5")
                 ?.text()?.trim().orEmpty()
                 .ifBlank { anchor.cardTitle() }
