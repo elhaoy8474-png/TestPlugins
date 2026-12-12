@@ -410,7 +410,10 @@ class FiveTVProvider : AsianSiteProvider() {
                     if (ajaxResponse.code in 200..299) {
                         val json = org.json.JSONObject(ajaxResponse.text)
                         if (json.optBoolean("success")) {
-                            serverUrl = json.optJSONObject("data")?.optString("url")?.trim().orEmpty()
+                            val resolvedUrl = json.optJSONObject("data")?.optString("url")?.trim().orEmpty()
+                            if (resolvedUrl.startsWith("http://", true) || resolvedUrl.startsWith("https://", true)) {
+                                serverUrl = resolvedUrl
+                            }
                         }
                     }
                 } catch (_: Exception) {
