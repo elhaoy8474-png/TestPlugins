@@ -23,7 +23,7 @@ class FaselHD : MainAPI() {
 
     private val cloudflareKiller by lazy { CloudflareKiller() }
     private val cloudflareSessionLock = Mutex()
-    @Volatile private var cloudflareUserAgent: String = desktopUa
+    @Volatile private var cloudflareUserAgent: String = ""
 
     private val desktopUa =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
