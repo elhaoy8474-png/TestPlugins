@@ -58,7 +58,17 @@ jobs:
         working-directory: src
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :AsianSources:testDebugUnitTest make makePluginsJson
+          ./gradlew --no-daemon \\
+  :AlooyTV:testDebugUnitTest \\
+  :Asia2TV:testDebugUnitTest \\
+  :AsianSources:testDebugUnitTest \\
+  :FaselHD:testDebugUnitTest \\
+  :FiveTV:testDebugUnitTest \\
+  :FullMatchShows:testDebugUnitTest \\
+  :QFilm:testDebugUnitTest \\
+  :Viu:testDebugUnitTest \\
+  :YouTube:testDebugUnitTest \\
+  make makePluginsJson
           find . -type f -name '*.cs3' -exec cp {} "$GITHUB_WORKSPACE/builds/" \;
           cp build/plugins.json "$GITHUB_WORKSPACE/builds/plugins.json"
 
