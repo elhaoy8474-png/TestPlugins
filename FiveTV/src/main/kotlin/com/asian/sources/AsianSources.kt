@@ -387,8 +387,7 @@ class FiveTVProvider : AsianSiteProvider() {
             // The site's public watch tabs expose server IDs, not their final
             // signed URLs. Resolve those IDs through the page's own public AJAX
             // endpoint before invoking CloudStream extractors.
-            if (!target.download && serverUrl.isBlank() &&
-                objectId.isNotBlank() && target.serverId.isNotBlank()) {
+            if (!target.download && objectId.isNotBlank() && target.serverId.isNotBlank()) {
                 try {
                     val ajaxHeaders = mapOf(
                         "Referer" to data,
