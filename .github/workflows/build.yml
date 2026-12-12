@@ -159,13 +159,14 @@ jobs:
           zip -qr AhwakTV-Source.zip AhwakTV-Source
           cp "$GITHUB_WORKSPACE/artifacts/AhwakTV-Source.zip" "$GITHUB_WORKSPACE/builds/AhwakTV-Source.zip"
 
-      - name: Upload AhwakTV source and plugin
+      - name: Upload all plugin builds for device testing
         uses: actions/upload-artifact@v4
         with:
-          name: AhwakTV-Package-${{ github.run_number }}
+          name: CloudStream-Plugins-${{ github.run_number }}
           path: |
+            builds/*.cs3
+            builds/plugins.json
             artifacts/AhwakTV-Source.zip
-            builds/AhwakTV.cs3
           if-no-files-found: error
           retention-days: 30
 
