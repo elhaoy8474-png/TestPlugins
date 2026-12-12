@@ -324,22 +324,114 @@ class FiveTVProvider : AsianSiteProvider() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val response = app.get(data, referer = mainUrl)
+        val response = try {
+            app.get(data, referer = mainUrl)
+        } catch (_: Exception) {
+            return false
+        }
         if (response.code !in 200..299) return false
+
         val doc = response.document
-        // FiveTV places playback iframes and download mirrors in different
-        // containers. Parse both, including data-url/data-src variants.
-        val servers = LinkedHashSet(FiveTVParsing.serverUrls(response.text, data))
+        val pageUri = runCatching { java.net.URI(data) }.getOrNull() ?: return false
+        val origin = "${pageUri.scheme}://${pageUri.host}" +
+            if (pageUri.port > 0) ":${pageUri.port}" else ""
+        val mediaSection = doc.selectFirst("section.ftv-media-servers")
+        val objectId = mediaSection?.attr("data-history-object-id")?.trim().orEmpty()
+        val ajaxPath = mediaSection?.attr("data-history-ajax")?.trim().orEmpty()
+            .ifBlank { "/wp-admin/admin-ajax.php" }
+        val ajaxUrl = if (ajaxPath.startsWith("http", true)) ajaxPath
+            else origin + "/" + ajaxPath.trimStart('/')
+
+        data class ServerTarget(
+            val name: String,
+            val url: String,
+            val serverId: String = "",
+            val download: Boolean = false
+        )
+
+        val targets = LinkedHashMap<String, ServerTarget>()
+        fun addTarget(name: String, rawUrl: String, serverId: String = "", download: Boolean = false) {
+            val url = rawUrl.trim()
+            val key = serverId.ifBlank { url }
+            if (key.isNotBlank() && key != "about:blank") {
+                targets.putIfAbsent(key, ServerTarget(name.ifBlank { "FiveTV" }, url, serverId, download))
+            }
+        }
+
+        doc.select(".ftv-player-iframe, iframe[src], iframe[data-src]").forEach { frame ->
+            addTarget("Direct Player", frame.attr("data-src").ifBlank { frame.attr("src") })
+        }
+        doc.select(".ftv-watch-tabs button.ftv-watch-tab, .ftv-watch-tabs [data-server-id]").forEach { tab ->
+            addTarget(
+                tab.selectFirst("strong")?.text().orEmpty().ifBlank { "Stream" },
+                tab.attr("data-server-url"),
+                tab.attr("data-server-id")
+            )
+        }
+        doc.select(".ftv-download-list article.ftv-download-server a, .ftv-download-server__button, .ftv-download-server a[href]").forEach { link ->
+            val parent = link.parents().firstOrNull { it.hasClass("ftv-download-server") }
+            addTarget(parent?.selectFirst("strong")?.text().orEmpty().ifBlank { "Download" },
+                link.attr("data-url").ifBlank { link.attr("href") }, download = true)
+        }
+
+        // Keep generic DOM/script discovery as a fallback for site template changes.
+        FiveTVParsing.serverUrls(response.text, data).forEach { url ->
+            addTarget("FiveTV mirror", url)
+        }
+
         var found = false
-        for (server in servers) {
-            runCatching {
-                loadExtractor(server, data, subtitleCallback) {
+        val attempted = HashSet<String>()
+        for (target in targets.values) {
+            var serverUrl = target.url
+
+            // The site's public watch tabs expose server IDs, not their final
+            // signed URLs. Resolve those IDs through the page's own public AJAX
+            // endpoint before invoking CloudStream extractors.
+            if (!target.download && serverUrl.isBlank() &&
+                objectId.isNotBlank() && target.serverId.isNotBlank()) {
+                try {
+                    val ajaxHeaders = mapOf(
+                        "Referer" to data,
+                        "Origin" to origin,
+                        "X-Requested-With" to "XMLHttpRequest",
+                        "Accept" to "application/json, text/javascript, */*; q=0.01",
+                        "Content-Type" to "application/x-www-form-urlencoded; charset=UTF-8"
+                    )
+                    val ajaxResponse = app.post(
+                        url = ajaxUrl,
+                        headers = ajaxHeaders,
+                        data = mapOf(
+                            "action" to "ftv_71_access_url",
+                            "object_id" to objectId,
+                            "server_id" to target.serverId,
+                            "server_type" to "watch"
+                        ),
+                        timeout = 12
+                    )
+                    if (ajaxResponse.code in 200..299) {
+                        val json = org.json.JSONObject(ajaxResponse.text)
+                        if (json.optBoolean("success")) {
+                            serverUrl = json.optJSONObject("data")?.optString("url")?.trim().orEmpty()
+                        }
+                    }
+                } catch (_: Exception) {
+                    // One unavailable mirror must not block the other servers.
+                }
+            }
+
+            if (serverUrl.isBlank() || !attempted.add(serverUrl)) continue
+            try {
+                loadExtractor(serverUrl, data, subtitleCallback) {
                     found = true
                     callback(it)
                 }
+            } catch (_: Exception) {
+                // Continue resolving the remaining public servers.
             }
         }
-        return if (found) true else extractPublicLinks(data, subtitleCallback, callback)
+
+        if (found) return true
+        return extractPublicLinks(data, subtitleCallback, callback)
     }
 }
 
