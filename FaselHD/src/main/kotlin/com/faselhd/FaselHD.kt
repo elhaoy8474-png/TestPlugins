@@ -211,11 +211,18 @@ class FaselHD : MainAPI() {
             .orEmpty()
         if (pageResults.isNotEmpty()) return pageResults
 
-        // Match the working CS-AR flow: query the public dtc_live WordPress
-        // action with its AJAX headers when the normal search page is empty.
+        // The reference FaselHDX implementation first warms one challenged
+        // listing page in WebView, then reuses its cf_clearance cookie for the
+        // WordPress live-search AJAX request. A 403/503 response here must not
+        // be treated as an ordinary empty search result.
+        if (searchResponse == null || searchResponse.code == 403 || searchResponse.code == 503 ||
+            FaselHDParser.isChallengePage(searchResponse.text)) {
+            runCatching { fetchText("$base/most_recent") }
+        }
+
         return try {
             val ajaxUrl = "$base/wp-admin/admin-ajax.php"
-            val ajaxHeaders = requestHeaders(
+            fun ajaxHeaders() = requestHeaders(
                 ajaxUrl,
                 mapOf(
                     "Referer" to finalSearchUrl,
@@ -224,11 +231,20 @@ class FaselHD : MainAPI() {
                     "Accept" to "text/html, */*; q=0.01"
                 )
             )
-            val ajaxResponse = app.post(
+            var ajaxResponse = app.post(
                 ajaxUrl,
-                headers = ajaxHeaders,
+                headers = ajaxHeaders(),
                 data = mapOf("action" to "dtc_live", "trsearch" to query)
             )
+            if (ajaxResponse.code == 403 || ajaxResponse.code == 503 ||
+                FaselHDParser.isChallengePage(ajaxResponse.text)) {
+                runCatching { fetchText("$base/most_recent") }
+                ajaxResponse = app.post(
+                    ajaxUrl,
+                    headers = ajaxHeaders(),
+                    data = mapOf("action" to "dtc_live", "trsearch" to query)
+                )
+            }
             val ajaxHtml = ajaxResponse.text
             if (ajaxResponse.code !in 200..299 || FaselHDParser.isChallengePage(ajaxHtml)) {
                 throw IllegalStateException(
