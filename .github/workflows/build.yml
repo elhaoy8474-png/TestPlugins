@@ -58,7 +58,17 @@ jobs:
         working-directory: src
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :AsianSources:testDebugUnitTest make makePluginsJson
+          ./gradlew --no-daemon \
+          :AlooyTV:testDebugUnitTest \
+          :Asia2TV:testDebugUnitTest \
+          :AsianSources:testDebugUnitTest \
+          :FaselHD:testDebugUnitTest \
+          :FiveTV:testDebugUnitTest \
+          :FullMatchShows:testDebugUnitTest \
+          :QFilm:testDebugUnitTest \
+          :Viu:testDebugUnitTest \
+          :YouTube:testDebugUnitTest \
+          make makePluginsJson
           find . -type f -name '*.cs3' -exec cp {} "$GITHUB_WORKSPACE/builds/" \;
           cp build/plugins.json "$GITHUB_WORKSPACE/builds/plugins.json"
 
@@ -149,13 +159,14 @@ jobs:
           zip -qr AhwakTV-Source.zip AhwakTV-Source
           cp "$GITHUB_WORKSPACE/artifacts/AhwakTV-Source.zip" "$GITHUB_WORKSPACE/builds/AhwakTV-Source.zip"
 
-      - name: Upload AhwakTV source and plugin
+      - name: Upload all plugin builds for device testing
         uses: actions/upload-artifact@v4
         with:
-          name: AhwakTV-Package-${{ github.run_number }}
+          name: CloudStream-Plugins-${{ github.run_number }}
           path: |
+            builds/*.cs3
+            builds/plugins.json
             artifacts/AhwakTV-Source.zip
-            builds/AhwakTV.cs3
           if-no-files-found: error
           retention-days: 30
 

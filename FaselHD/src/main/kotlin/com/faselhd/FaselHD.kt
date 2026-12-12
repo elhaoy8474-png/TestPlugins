@@ -4,6 +4,9 @@ import android.webkit.CookieManager
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
 import com.lagradost.cloudstream3.network.CloudflareKiller
+import com.lagradost.cloudstream3.network.WebViewResolver
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jsoup.Jsoup
 import java.net.URI
 import java.net.URLEncoder
@@ -19,6 +22,8 @@ class FaselHD : MainAPI() {
     override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries, TvType.Anime)
 
     private val cloudflareKiller by lazy { CloudflareKiller() }
+    private val cloudflareSessionLock = Mutex()
+    @Volatile private var cloudflareUserAgent: String = ""
 
     private val desktopUa =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
@@ -38,7 +43,7 @@ class FaselHD : MainAPI() {
 
     private fun requestHeaders(url: String, extraHeaders: Map<String, String> = emptyMap()): Map<String, String> {
         val headers = webHeaders.toMutableMap(); headers.putAll(extraHeaders)
-        headers["User-Agent"] = FaselHDWebViewVerification.verifiedUserAgent ?: headers["User-Agent"] ?: desktopUa
+        headers["User-Agent"] = FaselHDWebViewVerification.verifiedUserAgent ?: cloudflareUserAgent.ifBlank { headers["User-Agent"] ?: desktopUa }
         val cookies = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
         if (!cookies.isNullOrBlank()) headers["Cookie"] = cookies
         return headers
@@ -56,16 +61,39 @@ class FaselHD : MainAPI() {
         val headers = requestHeaders(url, extraHeaders)
         // Reuse CloudStream's host-scoped Cloudflare session rather than opening
         // a separate verification dialog for every catalog/detail/player request.
-        val response = try {
+        var response = try {
             app.get(url, headers = headers, allowRedirects = true, interceptor = cloudflareKiller)
         } catch (error: Exception) {
             if (!allowUserVerification) throw error
             throw IllegalStateException("FaselHD request failed for $host: ${error.message}", error)
         }
 
-        val html = response.text
-        val challenge = FaselHDParser.isChallengePage(html) ||
-            response.code == 403 || response.code == 503
+        var html = response.text
+        var challenge = FaselHDParser.isChallengePage(html) || response.code == 403 || response.code == 503
+        if (challenge && allowUserVerification && host.contains("faselhd", true)) {
+            cloudflareSessionLock.withLock {
+                val cookie = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
+                if (cookie.isNullOrBlank() || !cookie.contains("cf_clearance")) {
+                    runCatching {
+                        val resolver = WebViewResolver(
+                            interceptUrl = Regex(".^"),
+                            additionalUrls = listOf(Regex(".")),
+                            userAgent = null,
+                            useOkhttp = false,
+                            timeout = 45_000L
+                        )
+                        resolver.resolveUsingWebView(url) {
+                            runCatching { CookieManager.getInstance().getCookie(url)?.contains("cf_clearance") == true }.getOrDefault(false)
+                        }
+                        cloudflareUserAgent = WebViewResolver.webViewUserAgent?.takeIf { it.isNotBlank() } ?: desktopUa
+                        CookieManager.getInstance().flush()
+                    }
+                }
+            }
+            response = app.get(url, headers = requestHeaders(url, extraHeaders), allowRedirects = true, interceptor = cloudflareKiller)
+            html = response.text
+            challenge = FaselHDParser.isChallengePage(html) || response.code == 403 || response.code == 503
+        }
         println(
             "FaselHD request: status=" + response.code +
                 ", host=" + host +
@@ -183,11 +211,18 @@ class FaselHD : MainAPI() {
             .orEmpty()
         if (pageResults.isNotEmpty()) return pageResults
 
-        // Match the working CS-AR flow: query the public dtc_live WordPress
-        // action with its AJAX headers when the normal search page is empty.
+        // The reference FaselHDX implementation first warms one challenged
+        // listing page in WebView, then reuses its cf_clearance cookie for the
+        // WordPress live-search AJAX request. A 403/503 response here must not
+        // be treated as an ordinary empty search result.
+        if (searchResponse == null || searchResponse.code == 403 || searchResponse.code == 503 ||
+            FaselHDParser.isChallengePage(searchResponse.text)) {
+            runCatching { fetchText("$base/most_recent") }
+        }
+
         return try {
             val ajaxUrl = "$base/wp-admin/admin-ajax.php"
-            val ajaxHeaders = requestHeaders(
+            fun ajaxHeaders() = requestHeaders(
                 ajaxUrl,
                 mapOf(
                     "Referer" to finalSearchUrl,
@@ -196,11 +231,20 @@ class FaselHD : MainAPI() {
                     "Accept" to "text/html, */*; q=0.01"
                 )
             )
-            val ajaxResponse = app.post(
+            var ajaxResponse = app.post(
                 ajaxUrl,
-                headers = ajaxHeaders,
+                headers = ajaxHeaders(),
                 data = mapOf("action" to "dtc_live", "trsearch" to query)
             )
+            if (ajaxResponse.code == 403 || ajaxResponse.code == 503 ||
+                FaselHDParser.isChallengePage(ajaxResponse.text)) {
+                runCatching { fetchText("$base/most_recent") }
+                ajaxResponse = app.post(
+                    ajaxUrl,
+                    headers = ajaxHeaders(),
+                    data = mapOf("action" to "dtc_live", "trsearch" to query)
+                )
+            }
             val ajaxHtml = ajaxResponse.text
             if (ajaxResponse.code !in 200..299 || FaselHDParser.isChallengePage(ajaxHtml)) {
                 throw IllegalStateException(

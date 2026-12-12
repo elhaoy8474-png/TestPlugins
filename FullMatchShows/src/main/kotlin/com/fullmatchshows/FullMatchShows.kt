@@ -65,7 +65,12 @@ class FullMatchShows : MainAPI() {
             try {
                 val extension = url.substringBefore('?').substringAfterLast('.', "").lowercase()
                 if (extension in setOf("m3u8", "mp4", "webm", "mpd")) {
-                    callback.invoke(newExtractorLink(name, "FullMatchShows", url) {
+                    val linkType = when (extension) {
+                        "m3u8" -> ExtractorLinkType.M3U8
+                        "mpd" -> ExtractorLinkType.DASH
+                        else -> ExtractorLinkType.VIDEO
+                    }
+                    callback.invoke(newExtractorLink(name, "FullMatchShows", url, linkType) {
                         referer = data
                         quality = Qualities.Unknown.value
                     })

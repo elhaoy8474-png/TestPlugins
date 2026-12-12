@@ -384,7 +384,20 @@ class CimaClub : MainAPI() {
         var found = false
         for (server in servers) {
             try {
-                if (loadExtractor(server, watchUrl, subtitleCallback, callback)) {
+                val extension = server.substringBefore('?').substringBefore('#').substringAfterLast('.', "").lowercase()
+                val directType = when (extension) {
+                    "m3u8" -> ExtractorLinkType.M3U8
+                    "mpd" -> ExtractorLinkType.DASH
+                    "mp4", "webm", "mkv" -> ExtractorLinkType.VIDEO
+                    else -> null
+                }
+                if (directType != null) {
+                    callback(newExtractorLink(name, "CimaClub", server, directType) {
+                        referer = watchUrl
+                        quality = Qualities.Unknown.value
+                    })
+                    found = true
+                } else if (loadExtractor(server, watchUrl, subtitleCallback, callback)) {
                     found = true
                 }
             } catch (_: Exception) {

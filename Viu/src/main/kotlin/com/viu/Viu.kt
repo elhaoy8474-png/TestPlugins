@@ -403,14 +403,26 @@ class Viu : MainAPI() {
         for (streamUrl in streamUrls) {
             try {
                 if (streamUrl.contains(".m3u8", true)) {
-                    M3u8Helper.generateM3u8("Viu", streamUrl, mainUrl, headers = headers).forEach(callback)
+                    val variants = M3u8Helper.generateM3u8("Viu", streamUrl, mainUrl, headers = headers)
+                    if (variants.isNotEmpty()) {
+                        variants.forEach(callback)
+                        found = true
+                    } else {
+                        callback(newExtractorLink("Viu", "Viu HLS", streamUrl, ExtractorLinkType.M3U8) {
+                            referer = "$mainUrl/"
+                            quality = Qualities.Unknown.value
+                            this.headers = headers
+                        })
+                        found = true
+                    }
                 } else {
                     callback(newExtractorLink("Viu", "Viu", streamUrl, ExtractorLinkType.VIDEO) {
                         referer = "$mainUrl/"
                         quality = Qualities.Unknown.value
+                        this.headers = headers
                     })
+                    found = true
                 }
-                found = true
             } catch (_: Exception) { }
         }
         return found
