@@ -292,6 +292,13 @@ class WeTV : MainAPI() {
                 if (links.isNotEmpty()) {
                     links.forEach(callback)
                     found = true
+                } else {
+                    callback(newExtractorLink("WeTV", "WeTV HLS", streamUrl, ExtractorLinkType.M3U8) {
+                        referer = episodeUrl
+                        quality = Qualities.Unknown.value
+                        this.headers = headers
+                    })
+                    found = true
                 }
             } catch (_: Exception) {
                 // Try remaining public non-DRM HLS variants.
