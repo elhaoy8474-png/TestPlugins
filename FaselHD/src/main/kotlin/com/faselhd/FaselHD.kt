@@ -15,8 +15,12 @@ class FaselHD : MainAPI() {
     override val hasMainPage = true
     override val usesWebView = true
     override val hasQuickSearch = true
-    override val hasDownloadSupport = false
-    override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries, TvType.Anime)
+    override val hasDownloadSupport = true
+    override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries, TvType.Anime, TvType.AsianDrama)
+    override val getMainPageTimeoutMs: Long? = 150_000L
+    override val searchTimeoutMs: Long? = 90_000L
+    override val loadTimeoutMs: Long? = 70_000L
+    override val loadLinksTimeoutMs: Long? = 120_000L
 
     private val cloudflareKiller by lazy { CloudflareKiller() }
 
@@ -38,7 +42,10 @@ class FaselHD : MainAPI() {
 
     private fun requestHeaders(url: String, extraHeaders: Map<String, String> = emptyMap()): Map<String, String> {
         val headers = webHeaders.toMutableMap(); headers.putAll(extraHeaders)
-        headers["User-Agent"] = FaselHDWebViewVerification.verifiedUserAgent ?: headers["User-Agent"] ?: desktopUa
+        headers["User-Agent"] = SiteWeb.userAgent.takeIf { it.isNotBlank() }
+            ?: FaselHDWebViewVerification.verifiedUserAgent
+            ?: headers["User-Agent"]
+            ?: desktopUa
         val cookies = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
         if (!cookies.isNullOrBlank()) headers["Cookie"] = cookies
         return headers
@@ -54,33 +61,39 @@ class FaselHD : MainAPI() {
     ): String {
         val host = runCatching { URI(url).host.orEmpty() }.getOrDefault("unknown")
         val headers = requestHeaders(url, extraHeaders)
-        // Reuse CloudStream's host-scoped Cloudflare session rather than opening
-        // a separate verification dialog for every catalog/detail/player request.
         val response = try {
             app.get(url, headers = headers, allowRedirects = true, interceptor = cloudflareKiller)
         } catch (error: Exception) {
             if (!allowUserVerification) throw error
-            throw IllegalStateException("FaselHD request failed for $host: ${error.message}", error)
+            null
         }
 
-        val html = response.text
-        val challenge = FaselHDParser.isChallengePage(html) ||
-            response.code == 403 || response.code == 503
+        val html = response?.text.orEmpty()
+        val challenge = response == null || response.code == 403 || response.code == 503 ||
+            FaselHDParser.isChallengePage(html)
+        if (challenge && allowUserVerification) {
+            val context = FaselHDPlugin.appContext
+            val browserHtml = context?.let {
+                SiteWeb.load(
+                    it, url, extraHeaders["Referer"] ?: "$mainUrl/",
+                    50_000L
+                )
+            }
+            if (!browserHtml.isNullOrBlank()) {
+                println("FaselHD browser fallback: host=$host, bytes=${browserHtml.length}")
+                return browserHtml
+            }
+            val status = response?.code?.toString() ?: "network-error"
+            throw IllegalStateException("FaselHD browser session could not read $host (HTTP $status).")
+        }
+        if (response == null) throw IllegalStateException("FaselHD request failed for $host")
         println(
-            "FaselHD request: status=" + response.code +
-                ", host=" + host +
-                ", bytes=" + html.length +
-                ", cloudflareChallenge=" + challenge
+            "FaselHD request: status=${response.code}, host=$host, bytes=${html.length}, cloudflareChallenge=$challenge"
         )
-
-        if (challenge) {
-            if (!allowUserVerification) throw IllegalStateException("FaselHD returned a protected response for a media request.")
-            throw IllegalStateException("FaselHD security challenge remains after Cloudflare session handling.")
-        }
         if (response.code !in 200..299) {
-            throw IllegalStateException("FaselHD returned HTTP " + response.code + " from " + host)
+            throw IllegalStateException("FaselHD returned HTTP ${response.code} from $host")
         }
-        if (html.isBlank()) throw IllegalStateException("FaselHD returned an empty response from " + host)
+        if (html.isBlank()) throw IllegalStateException("FaselHD returned an empty response from $host")
         return html
     }
 
@@ -90,7 +103,7 @@ class FaselHD : MainAPI() {
     // The "recent" feeds are episode pages, not series listings, so they
     // intentionally stay out of the home catalog.
     override val mainPage = mainPageOf(
-        "$mainUrl/main" to "أحدث المحتوى",
+        "$mainUrl/most_recent" to "أحدث المحتوى",
         "$mainUrl/movies" to "أفلام أجنبية",
         "$mainUrl/dubbed-movies" to "أفلام مدبلجة",
         "$mainUrl/hindi" to "أفلام هندية",
@@ -112,6 +125,9 @@ class FaselHD : MainAPI() {
                 posterUrl = card.poster
             }
             card.isAnime -> newAnimeSearchResponse(card.title, card.url, TvType.Anime) {
+                posterUrl = card.poster
+            }
+            card.isAsianDrama -> newTvSeriesSearchResponse(card.title, card.url, TvType.AsianDrama) {
                 posterUrl = card.poster
             }
             else -> newTvSeriesSearchResponse(card.title, card.url, TvType.TvSeries) {
@@ -165,60 +181,60 @@ class FaselHD : MainAPI() {
     override suspend fun search(query: String): List<SearchResponse> {
         if (query.isBlank()) return emptyList()
         val base = resolveSearchBaseUrl()
-        val encoded = URLEncoder.encode(query, "UTF-8")
-        val url = "$base/?s=$encoded"
-        val searchResponse = try {
-            app.get(
-                url,
-                headers = requestHeaders(url, mapOf("Referer" to "$base/")),
-                allowRedirects = true,
-                interceptor = cloudflareKiller
+        val ajaxUrl = "$base/wp-admin/admin-ajax.php"
+        val ajaxHeaders = requestHeaders(
+            ajaxUrl,
+            mapOf(
+                "Referer" to "$base/",
+                "Origin" to base,
+                "X-Requested-With" to "XMLHttpRequest",
+                "Accept" to "text/html, */*; q=0.01",
+                "Content-Type" to "application/x-www-form-urlencoded; charset=UTF-8"
             )
-        } catch (error: Exception) {
-            error.printStackTrace()
-            null
-        }
-        val finalSearchUrl = searchResponse?.url?.takeIf { it.startsWith("http") } ?: url
-        val pageResults = searchResponse?.takeIf { it.code in 200..299 }
-            ?.text
-            ?.takeIf { !FaselHDParser.isChallengePage(it) }
-            ?.let { parseSearchCards(it, finalSearchUrl) }
-            .orEmpty()
-        if (pageResults.isNotEmpty()) return pageResults
+        )
 
-        // Match the working CS-AR flow: query the public dtc_live WordPress
-        // action with its AJAX headers when the normal search page is empty.
-        return try {
-            val ajaxUrl = "$base/wp-admin/admin-ajax.php"
-            val ajaxHeaders = requestHeaders(
-                ajaxUrl,
-                mapOf(
-                    "Referer" to finalSearchUrl,
-                    "Origin" to base,
-                    "X-Requested-With" to "XMLHttpRequest",
-                    "Accept" to "text/html, */*; q=0.01"
-                )
-            )
-            val ajaxResponse = app.post(
+        // First use the site's actual live-search action, as the Cartoony reference does.
+        val plainAjax = try {
+            app.post(
                 ajaxUrl,
                 headers = ajaxHeaders,
-                data = mapOf(
-                    "action" to "dtc_live",
-                    "trsearch" to query
-                ),
+                data = mapOf("action" to "dtc_live", "trsearch" to query),
                 allowRedirects = true,
                 interceptor = cloudflareKiller
             )
-            val ajaxHtml = ajaxResponse.text
-            if (ajaxResponse.code !in 200..299 || FaselHDParser.isChallengePage(ajaxHtml)) {
-                throw IllegalStateException(
-                    "FaselHD live search did not return public search results (HTTP " +
-                        ajaxResponse.code + ")."
-                )
-            }
-            parseSearchCards(ajaxHtml, finalSearchUrl)
         } catch (error: Exception) {
-            error.printStackTrace()
+            println("FaselHD AJAX search request failed: ${error.javaClass.simpleName}")
+            null
+        }
+        val plainHtml = plainAjax?.takeIf { it.code in 200..299 }?.text.orEmpty()
+        if (plainHtml.isNotBlank() && !FaselHDParser.isChallengePage(plainHtml)) {
+            val hits = parseSearchCards(plainHtml, ajaxUrl)
+            if (hits.isNotEmpty()) return hits
+        }
+
+        // If HTTP is challenged, retry the same public AJAX action inside the browser
+        // session that owns the Cloudflare clearance cookie and matching browser fingerprint.
+        val body = "action=dtc_live&trsearch=" + URLEncoder.encode(query, "UTF-8")
+        val browserHtml = try {
+            FaselHDPlugin.appContext?.let { context ->
+                SiteWeb.load(context, ajaxUrl, "$base/", 50_000L, body)
+            }
+        } catch (error: Exception) {
+            println("FaselHD browser search failed: ${error.javaClass.simpleName}")
+            null
+        }
+        if (!browserHtml.isNullOrBlank() && !FaselHDParser.isChallengePage(browserHtml)) {
+            val hits = parseSearchCards(browserHtml, ajaxUrl)
+            if (hits.isNotEmpty()) return hits
+        }
+
+        // Last resort: the normal WordPress search results page, also with browser fallback.
+        val searchUrl = "$base/?s=" + URLEncoder.encode(query, "UTF-8")
+        return try {
+            val html = fetchText(searchUrl, mapOf("Referer" to "$base/"))
+            parseSearchCards(html, searchUrl)
+        } catch (error: Exception) {
+            println("FaselHD standard search failed: ${error.javaClass.simpleName}")
             emptyList()
         }
     }
@@ -239,6 +255,11 @@ class FaselHD : MainAPI() {
     private fun isAnimeUrl(url: String): Boolean {
         val path = try { URI(url).path.orEmpty().lowercase() } catch (_: Exception) { url.lowercase() }
         return path.startsWith("/anime/")
+    }
+
+    private fun isAsianDramaUrl(url: String): Boolean {
+        val path = try { URI(url).path.orEmpty().lowercase() } catch (_: Exception) { url.lowercase() }
+        return path.startsWith("/asian") || path.startsWith("/recent_asian")
     }
 
     override suspend fun load(url: String): LoadResponse? {
@@ -309,7 +330,11 @@ class FaselHD : MainAPI() {
             compareBy<Episode> { it.season ?: 1 }.thenBy { it.episode ?: Int.MAX_VALUE }
         )
 
-        val type = if (isAnimeUrl(url)) TvType.Anime else TvType.TvSeries
+        val type = when {
+            isAnimeUrl(url) -> TvType.Anime
+            isAsianDramaUrl(url) -> TvType.AsianDrama
+            else -> TvType.TvSeries
+        }
         return newTvSeriesLoadResponse(title, url, type, episodes) {
             posterUrl = poster
             backgroundPosterUrl = background

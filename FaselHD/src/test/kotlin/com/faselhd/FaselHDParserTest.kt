@@ -189,7 +189,7 @@ class FaselHDParserTest {
 
         assertEquals(3, cards.size)
         assertTrue(cards.any { it.isMovie && it.url.contains("/anime-movies/") })
-        assertTrue(cards.any { !it.isMovie && !it.isAnime && it.url.contains("/recent_asian/") })
+        assertTrue(cards.any { !it.isMovie && !it.isAnime && it.isAsianDrama && it.url.contains("/recent_asian/") })
         assertTrue(cards.any { it.isAnime && it.url.contains("/recent_anime/") })
     }
 
@@ -228,6 +228,7 @@ class FaselHDParserTest {
         assertTrue(cards.single().url.contains("/asian_seasons/"))
         assertFalse(cards.single().isMovie)
         assertFalse(cards.single().isAnime)
+        assertTrue(cards.single().isAsianDrama)
         assertEquals("https://static.faselhdcdn.com/shadow.jpg", cards.single().poster)
     }
 
