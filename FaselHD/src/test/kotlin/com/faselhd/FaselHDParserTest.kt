@@ -450,6 +450,28 @@ class FaselHDParserTest {
     }
 
     @Test
+    fun searchParserHandlesBareAjaxAnchorsAndLazyImageAttributes() {
+        val html = """
+            <a href="/movies/bare-movie">
+                <img data-lazy-src="/poster.jpg" alt="فيلم رابط مباشر">
+                <span class="title">فيلم رابط مباشر</span>
+            </a>
+            <a href="/series/bare-series" title="مسلسل رابط مباشر"><span>عرض</span></a>
+            <a href="https://unrelated.example/movies/outside">نتيجة خارجية</a>
+            <a href="/episodes/episode-one">حلقة غير مطلوبة</a>
+        """.trimIndent()
+
+        val cards = FaselHDParser.parseSearchCards(html, "https://www.faselhd.cc")
+
+        assertEquals(2, cards.size)
+        assertTrue(cards.any {
+            it.isMovie && it.title == "فيلم رابط مباشر" &&
+                it.poster == "https://www.faselhd.cc/poster.jpg"
+        })
+        assertTrue(cards.any { !it.isMovie && it.title == "مسلسل رابط مباشر" })
+    }
+
+    @Test
     fun searchParserRejectsCloudflareChallengeAndDuplicateAnchors() {
         val html = """
             <div class="postDiv">
