@@ -189,7 +189,7 @@ internal object FaselHDParser {
                 path.startsWith("/tag/") || path.startsWith("/author/") ||
                 path.startsWith("/page/") || path.startsWith("/wp-")) return@forEach
 
-            val title = wrapper.selectFirst(".h1, .h4, .h5, .title, h1, h2, h3")
+            val title = wrapper.selectFirst(".h1, .h4, .h5, .title, h1, h2, h3, h4, h5")
                 ?.text()?.trim().orEmpty()
                 .ifBlank { anchor.attr("title").trim() }
                 .ifBlank { anchor.selectFirst("img")?.attr("alt")?.trim().orEmpty() }
