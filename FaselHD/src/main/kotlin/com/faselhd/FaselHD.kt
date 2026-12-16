@@ -42,7 +42,10 @@ class FaselHD : MainAPI() {
 
     private fun requestHeaders(url: String, extraHeaders: Map<String, String> = emptyMap()): Map<String, String> {
         val headers = webHeaders.toMutableMap(); headers.putAll(extraHeaders)
-        headers["User-Agent"] = FaselHDWebViewVerification.verifiedUserAgent ?: headers["User-Agent"] ?: desktopUa
+        headers["User-Agent"] = SiteWeb.userAgent.takeIf { it.isNotBlank() }
+            ?: FaselHDWebViewVerification.verifiedUserAgent
+            ?: headers["User-Agent"]
+            ?: desktopUa
         val cookies = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
         if (!cookies.isNullOrBlank()) headers["Cookie"] = cookies
         return headers
