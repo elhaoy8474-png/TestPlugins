@@ -16,7 +16,7 @@ class FaselHD : MainAPI() {
     override val usesWebView = true
     override val hasQuickSearch = true
     override val hasDownloadSupport = false
-    override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries, TvType.Anime)
+    override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries, TvType.Anime, TvType.AsianDrama)
 
     private val cloudflareKiller by lazy { CloudflareKiller() }
 
@@ -118,6 +118,9 @@ class FaselHD : MainAPI() {
                 posterUrl = card.poster
             }
             card.isAnime -> newAnimeSearchResponse(card.title, card.url, TvType.Anime) {
+                posterUrl = card.poster
+            }
+            card.isAsianDrama -> newTvSeriesSearchResponse(card.title, card.url, TvType.AsianDrama) {
                 posterUrl = card.poster
             }
             else -> newTvSeriesSearchResponse(card.title, card.url, TvType.TvSeries) {
@@ -247,6 +250,11 @@ class FaselHD : MainAPI() {
         return path.startsWith("/anime/")
     }
 
+    private fun isAsianDramaUrl(url: String): Boolean {
+        val path = try { URI(url).path.orEmpty().lowercase() } catch (_: Exception) { url.lowercase() }
+        return path.startsWith("/asian") || path.startsWith("/recent_asian")
+    }
+
     override suspend fun load(url: String): LoadResponse? {
         val html = try {
             fetchText(url)
@@ -315,7 +323,11 @@ class FaselHD : MainAPI() {
             compareBy<Episode> { it.season ?: 1 }.thenBy { it.episode ?: Int.MAX_VALUE }
         )
 
-        val type = if (isAnimeUrl(url)) TvType.Anime else TvType.TvSeries
+        val type = when {
+            isAnimeUrl(url) -> TvType.Anime
+            isAsianDramaUrl(url) -> TvType.AsianDrama
+            else -> TvType.TvSeries
+        }
         return newTvSeriesLoadResponse(title, url, type, episodes) {
             posterUrl = poster
             backgroundPosterUrl = background
