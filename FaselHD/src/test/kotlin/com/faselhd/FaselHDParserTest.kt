@@ -7,6 +7,23 @@ import org.junit.Test
 
 class FaselHDParserTest {
     @Test
+    fun searchParserCleansInvisibleUnicodeMarksFromArabicTitles() {
+        val html = """
+            <div class="postDiv">
+                <a href="/movies/clean-title">
+                    <img alt="فيلم\u200F  اختبار\u200B 2026" src="/poster.jpg">
+                </a>
+            </div>
+        """.trimIndent()
+
+        val cards = FaselHDParser.parseSearchCards(html, "https://www.faselhd.cc")
+
+        assertEquals(1, cards.size)
+        assertEquals("فيلم اختبار 2026", cards.single().title)
+    }
+
+
+    @Test
     fun catalogParsingKeepsMoviesAndSeriesButIgnoresEpisodePages() {
         val html = """
             <div class="postDiv">
