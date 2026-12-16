@@ -1,7 +1,7 @@
 name: Validate Provider Parsers
 
 concurrency:
-  group: cloudstream-publish-${{ github.repository }}
+  group: cloudstream-validation-${{ github.repository }}
   cancel-in-progress: false
 
 on:
