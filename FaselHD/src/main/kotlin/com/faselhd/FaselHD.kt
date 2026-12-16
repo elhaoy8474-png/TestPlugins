@@ -171,72 +171,61 @@ class FaselHD : MainAPI() {
     override suspend fun search(query: String): List<SearchResponse> {
         if (query.isBlank()) return emptyList()
         val base = resolveSearchBaseUrl()
-        val encoded = URLEncoder.encode(query, "UTF-8")
-        val url = "$base/?s=$encoded"
-        val searchResponse = try {
-            app.get(
-                url,
-                headers = requestHeaders(url, mapOf("Referer" to "$base/")),
-                allowRedirects = true,
-                interceptor = cloudflareKiller
+        val ajaxUrl = "$base/wp-admin/admin-ajax.php"
+        val ajaxHeaders = requestHeaders(
+            ajaxUrl,
+            mapOf(
+                "Referer" to "$base/",
+                "Origin" to base,
+                "X-Requested-With" to "XMLHttpRequest",
+                "Accept" to "text/html, */*; q=0.01",
+                "Content-Type" to "application/x-www-form-urlencoded; charset=UTF-8"
             )
-        } catch (error: Exception) {
-            error.printStackTrace()
-            null
-        }
-        val finalSearchUrl = searchResponse?.url?.takeIf { it.startsWith("http") } ?: url
-        val pageResults = searchResponse?.takeIf { it.code in 200..299 }
-            ?.text
-            ?.takeIf { !FaselHDParser.isChallengePage(it) }
-            ?.let { parseSearchCards(it, finalSearchUrl) }
-            .orEmpty()
-        if (pageResults.isNotEmpty()) return pageResults
+        )
 
-        // Match the working CS-AR flow: query the public dtc_live WordPress
-        // action with its AJAX headers when the normal search page is empty.
-        return try {
-            val ajaxUrl = "$base/wp-admin/admin-ajax.php"
-            val ajaxHeaders = requestHeaders(
-                ajaxUrl,
-                mapOf(
-                    "Referer" to finalSearchUrl,
-                    "Origin" to base,
-                    "X-Requested-With" to "XMLHttpRequest",
-                    "Accept" to "text/html, */*; q=0.01"
-                )
-            )
-            val ajaxResponse = app.post(
+        // First use the site's actual live-search action, as the Cartoony reference does.
+        val plainAjax = try {
+            app.post(
                 ajaxUrl,
                 headers = ajaxHeaders,
-                data = mapOf(
-                    "action" to "dtc_live",
-                    "trsearch" to query
-                ),
+                data = mapOf("action" to "dtc_live", "trsearch" to query),
                 allowRedirects = true,
                 interceptor = cloudflareKiller
             )
-            val ajaxHtml = ajaxResponse.text
-            if (ajaxResponse.code !in 200..299 || FaselHDParser.isChallengePage(ajaxHtml)) {
-                throw IllegalStateException(
-                    "FaselHD live search did not return public search results (HTTP " +
-                        ajaxResponse.code + ")."
-                )
-            }
-            parseSearchCards(ajaxHtml, finalSearchUrl).takeIf { it.isNotEmpty() }?.let { return it }
-            emptyList()
         } catch (error: Exception) {
-            error.printStackTrace()
-            emptyList()
-        }.ifEmpty {
-            // The reference implementation confirms that dtc_live may need a real
-            // browser session. Retry the same public AJAX action inside the shared WebView.
-            val context = FaselHDPlugin.appContext
-            val body = "action=dtc_live&trsearch=" + URLEncoder.encode(query, "UTF-8")
-            val browserHtml = context?.let {
-                SiteWeb.load(it, "$base/wp-admin/admin-ajax.php", finalSearchUrl, 50_000L, body)
+            println("FaselHD AJAX search request failed: ${error.javaClass.simpleName}")
+            null
+        }
+        val plainHtml = plainAjax?.takeIf { it.code in 200..299 }?.text.orEmpty()
+        if (plainHtml.isNotBlank() && !FaselHDParser.isChallengePage(plainHtml)) {
+            val hits = parseSearchCards(plainHtml, ajaxUrl)
+            if (hits.isNotEmpty()) return hits
+        }
+
+        // If HTTP is challenged, retry the same public AJAX action inside the browser
+        // session that owns the Cloudflare clearance cookie and matching browser fingerprint.
+        val body = "action=dtc_live&trsearch=" + URLEncoder.encode(query, "UTF-8")
+        val browserHtml = try {
+            FaselHDPlugin.appContext?.let { context ->
+                SiteWeb.load(context, ajaxUrl, "$base/", 50_000L, body)
             }
-            if (browserHtml.isNullOrBlank()) emptyList()
-            else parseSearchCards(browserHtml, finalSearchUrl)
+        } catch (error: Exception) {
+            println("FaselHD browser search failed: ${error.javaClass.simpleName}")
+            null
+        }
+        if (!browserHtml.isNullOrBlank() && !FaselHDParser.isChallengePage(browserHtml)) {
+            val hits = parseSearchCards(browserHtml, ajaxUrl)
+            if (hits.isNotEmpty()) return hits
+        }
+
+        // Last resort: the normal WordPress search results page, also with browser fallback.
+        val searchUrl = "$base/?s=" + URLEncoder.encode(query, "UTF-8")
+        return try {
+            val html = fetchText(searchUrl, mapOf("Referer" to "$base/"))
+            parseSearchCards(html, searchUrl)
+        } catch (error: Exception) {
+            println("FaselHD standard search failed: ${error.javaClass.simpleName}")
+            emptyList()
         }
     }
 
