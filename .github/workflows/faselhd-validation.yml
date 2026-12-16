@@ -102,6 +102,15 @@ jobs:
           from pathlib import Path
           artifact = Path("publish/FaselHD.cs3")
           raw = artifact.read_bytes()
+          with zipfile.ZipFile(artifact) as package:
+              plugin_manifest = json.loads(package.read("manifest.json"))
+          fasel_version = int(plugin_manifest["version"])
+          source_gradle = Path("FaselHD/build.gradle.kts").read_text(encoding="utf-8")
+          import re
+          description_match = re.search(r'description\s*=\s*"([^"]+)"', source_gradle)
+          fasel_description = description_match.group(1) if description_match else f"FaselHD v{fasel_version}"
+          if fasel_version < 17:
+              raise SystemExit(f"Refusing to publish stale FaselHD package version {fasel_version}; expected at least 17.")
           manifest_path = Path("publish/plugins-v4.json")
           plugins = json.loads(manifest_path.read_text(encoding="utf-8"))
           plugins = [p for p in plugins if p.get("internalName") != "FaselHD"]
@@ -142,9 +151,9 @@ jobs:
               "language": "ar",
               "authors": ["elhaoy8474-png"],
               "tvTypes": ["Movie", "TvSeries", "Anime", "AsianDrama"],
-              "version": 16,
+              "version": fasel_version,
               "internalName": "FaselHD",
-              "description": "FaselHD v16 - browser-backed Cloudflare session, WordPress live search, Asian drama classification and multi-server playback",
+              "description": fasel_description,
               "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FaselHD.cs3",
               "name": "FaselHD"
           })
