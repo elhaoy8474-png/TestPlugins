@@ -3,7 +3,6 @@ package com.faselhd
 import android.webkit.CookieManager
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
-import com.lagradost.cloudstream3.network.CloudflareKiller
 import org.jsoup.Jsoup
 import java.net.URI
 import java.net.URLEncoder
@@ -22,7 +21,13 @@ class FaselHD : MainAPI() {
     override val loadTimeoutMs: Long? = 70_000L
     override val loadLinksTimeoutMs: Long? = 120_000L
 
-    private val cloudflareKiller by lazy { CloudflareKiller() }
+    private companion object {
+        const val HTTP_TIMEOUT_MS = 15_000L
+        const val WEB_TIMEOUT_MS = 50_000L
+        const val HTML_TTL_MS = 5 * 60 * 1000L
+        val htmlCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String>>()
+    }
+
 
     private val desktopUa =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
@@ -59,12 +64,21 @@ class FaselHD : MainAPI() {
         extraHeaders: Map<String, String> = emptyMap(),
         allowUserVerification: Boolean = true
     ): String {
+        val isGet = true
+        if (isGet) {
+            htmlCache[url]?.let { cached ->
+                if (System.currentTimeMillis() - cached.first < HTML_TTL_MS) return cached.second
+                htmlCache.remove(url, cached)
+            }
+        }
+
         val host = runCatching { URI(url).host.orEmpty() }.getOrDefault("unknown")
         val headers = requestHeaders(url, extraHeaders)
         val response = try {
-            app.get(url, headers = headers, allowRedirects = true, interceptor = cloudflareKiller)
-        } catch (error: Exception) {
-            if (!allowUserVerification) throw error
+            kotlinx.coroutines.withTimeoutOrNull(HTTP_TIMEOUT_MS) {
+                app.get(url, headers = headers, allowRedirects = true)
+            }
+        } catch (_: Exception) {
             null
         }
 
@@ -74,26 +88,22 @@ class FaselHD : MainAPI() {
         if (challenge && allowUserVerification) {
             val context = FaselHDPlugin.appContext
             val browserHtml = context?.let {
-                SiteWeb.load(
-                    it, url, extraHeaders["Referer"] ?: "$mainUrl/",
-                    50_000L
-                )
+                SiteWeb.load(it, url, extraHeaders["Referer"] ?: "$mainUrl/", WEB_TIMEOUT_MS)
             }
-            if (!browserHtml.isNullOrBlank()) {
-                println("FaselHD browser fallback: host=$host, bytes=${browserHtml.length}")
+            if (!browserHtml.isNullOrBlank() && !FaselHDParser.isChallengePage(browserHtml)) {
+                if (browserHtml.length > 500) htmlCache[url] = System.currentTimeMillis() to browserHtml
+                println("FaselHD WebView fallback: host=$host, bytes=${browserHtml.length}")
                 return browserHtml
             }
             val status = response?.code?.toString() ?: "network-error"
-            throw IllegalStateException("FaselHD browser session could not read $host (HTTP $status).")
+            throw IllegalStateException("FaselHD could not load $host (HTTP $status).")
         }
-        if (response == null) throw IllegalStateException("FaselHD request failed for $host")
-        println(
-            "FaselHD request: status=${response.code}, host=$host, bytes=${html.length}, cloudflareChallenge=$challenge"
-        )
+        if (response == null) throw IllegalStateException("FaselHD request timed out or failed for $host")
         if (response.code !in 200..299) {
             throw IllegalStateException("FaselHD returned HTTP ${response.code} from $host")
         }
         if (html.isBlank()) throw IllegalStateException("FaselHD returned an empty response from $host")
+        htmlCache[url] = System.currentTimeMillis() to html
         return html
     }
 
@@ -165,7 +175,6 @@ class FaselHD : MainAPI() {
                 "$current/",
                 headers = requestHeaders("$current/"),
                 allowRedirects = true,
-                interceptor = cloudflareKiller
             )
             val finalUri = URI(response.url)
             val host = finalUri.host ?: return current
@@ -200,7 +209,6 @@ class FaselHD : MainAPI() {
                 headers = ajaxHeaders,
                 data = mapOf("action" to "dtc_live", "trsearch" to query),
                 allowRedirects = true,
-                interceptor = cloudflareKiller
             )
         } catch (error: Exception) {
             println("FaselHD AJAX search request failed: ${error.javaClass.simpleName}")
