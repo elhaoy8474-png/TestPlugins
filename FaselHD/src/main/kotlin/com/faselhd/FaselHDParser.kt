@@ -143,6 +143,61 @@ internal object FaselHDParser {
         return cards.values.toList()
     }
 
+    /**
+     * Search pages are less consistent than catalog pages: some themes return
+     * postDiv cards, others return bare anchors or AJAX fragments. Mirror the
+     * proven CS-AR extraction strategy, but validate host/type and reject
+     * episode/navigation links before creating results.
+     */
+    fun parseSearchCards(html: String, baseUrl: String): List<Card> {
+        if (html.isBlank() || isChallengePage(html)) return emptyList()
+        val document = Jsoup.parse(html, baseUrl)
+        val baseHost = runCatching { URI(baseUrl).host.orEmpty().removePrefix("www.") }
+            .getOrDefault("")
+        val cards = linkedMapOf<String, Card>()
+        val wrappers = document.select(
+            "#postList .postDiv, #postList article, .postDiv, .blockMovie, " +
+                ".result, .search-item, .search-result, article"
+        )
+
+        wrappers.forEach { wrapper ->
+            val anchor = wrapper.selectFirst("a[href]") ?: return@forEach
+            val rawHref = anchor.attr("href").trim()
+            if (rawHref.isBlank() || rawHref.startsWith("#") ||
+                rawHref.startsWith("javascript:", true)) return@forEach
+
+            val url = absoluteUrl(baseUrl, rawHref).substringBefore("#")
+            val uri = runCatching { URI(url) }.getOrNull() ?: return@forEach
+            val host = uri.host.orEmpty().removePrefix("www.")
+            if (!uri.scheme.orEmpty().startsWith("http") || host.isBlank() ||
+                (baseHost.isNotBlank() && host != baseHost)) return@forEach
+
+            val path = uri.path.orEmpty().lowercase()
+            if (path.contains("episode") || path.startsWith("/category/") ||
+                path.startsWith("/tag/") || path.startsWith("/author/") ||
+                path.startsWith("/page/") || path.startsWith("/wp-")) return@forEach
+
+            val title = wrapper.selectFirst(".h1, .h4, .h5, .title, h1, h2, h3")
+                ?.text()?.trim().orEmpty()
+                .ifBlank { anchor.attr("title").trim() }
+                .ifBlank { anchor.selectFirst("img")?.attr("alt")?.trim().orEmpty() }
+                .ifBlank { anchor.text().trim() }
+            if (title.isBlank() || title.length > 220) return@forEach
+
+            val knownKind = classify(path)
+            val lowerTitle = title.lowercase()
+            val isMovie = knownKind?.first
+                ?: (path.contains("movie") || lowerTitle.contains("فيلم"))
+            val isAnime = if (isMovie) false else knownKind?.second
+                ?: (path.contains("anime") || lowerTitle.contains("أنمي") ||
+                    lowerTitle.contains("انمي"))
+            val poster = wrapper.cardPoster(baseUrl) ?: anchor.cardPoster(baseUrl)
+            cards.putIfAbsent(url, Card(title, url, poster, isMovie, isAnime))
+        }
+
+        return cards.values.toList()
+    }
+
     fun normalizeDigits(value: String): String = buildString {
         value.forEach { char ->
             append(
