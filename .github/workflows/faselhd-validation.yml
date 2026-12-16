@@ -141,10 +141,10 @@ jobs:
               "status": 3,
               "language": "ar",
               "authors": ["elhaoy8474-png"],
-              "tvTypes": ["Movie", "TvSeries", "Anime"],
-              "version": 15,
+              "tvTypes": ["Movie", "TvSeries", "Anime", "AsianDrama"],
+              "version": 16,
               "internalName": "FaselHD",
-              "description": "FaselHD v15 - resilient search parsing and redirect-aware WordPress live search, shared Cloudflare session and multi-server HLS/MP4 playback",
+              "description": "FaselHD v16 - browser-backed Cloudflare session, WordPress live search, Asian drama classification and multi-server playback",
               "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FaselHD.cs3",
               "name": "FaselHD"
           })
