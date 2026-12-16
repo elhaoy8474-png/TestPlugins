@@ -413,4 +413,80 @@ class FaselHDParserTest {
         assertTrue(cards.any { !it.isMovie && it.title == "نتيجة مسلسل" })
     }
 
+
+    @Test
+    fun searchParserAcceptsBareAndSiblingTitleResultsWithoutPosters() {
+        val html = """
+            <div id="postList">
+                <div class="postDiv">
+                    <a href="/movies/movie-search-hit"><img src="/blank.gif" alt=""></a>
+                    <div class="postInner"><div class="h1">فيلم نتيجة البحث</div></div>
+                </div>
+                <div class="postDiv">
+                    <a href="/asian_seasons/series-search-hit"></a>
+                    <h4>مسلسل نتيجة البحث</h4>
+                </div>
+                <div class="result">
+                    <a href="/custom/show-search-hit" title="نتيجة مسلسل بمسار مخصص">
+                        <span>فتح</span>
+                    </a>
+                </div>
+                <div class="postDiv">
+                    <a href="/episodes/episode-search-hit"><h3>الحلقة 1</h3></a>
+                </div>
+                <div class="postDiv">
+                    <a href="https://example.org/movies/external"><h3>نتيجة خارجية</h3></a>
+                </div>
+            </div>
+        """.trimIndent()
+
+        val cards = FaselHDParser.parseSearchCards(html, "https://www.faselhd.cc")
+
+        assertEquals(3, cards.size)
+        assertTrue(cards.any { it.isMovie && it.title == "فيلم نتيجة البحث" })
+        assertTrue(cards.any { !it.isMovie && !it.isAnime && it.title == "مسلسل نتيجة البحث" })
+        assertTrue(cards.any { !it.isMovie && !it.isAnime && it.title == "نتيجة مسلسل بمسار مخصص" })
+        assertFalse(cards.any { it.url.contains("episode") || it.url.contains("example.org") })
+    }
+
+    @Test
+    fun searchParserHandlesBareAjaxAnchorsAndLazyImageAttributes() {
+        val html = """
+            <a href="/movies/bare-movie">
+                <img data-lazy-src="/poster.jpg" alt="فيلم رابط مباشر">
+                <span class="title">فيلم رابط مباشر</span>
+            </a>
+            <a href="/series/bare-series" title="مسلسل رابط مباشر"><span>عرض</span></a>
+            <a href="https://unrelated.example/movies/outside">نتيجة خارجية</a>
+            <a href="/episodes/episode-one">حلقة غير مطلوبة</a>
+        """.trimIndent()
+
+        val cards = FaselHDParser.parseSearchCards(html, "https://www.faselhd.cc")
+
+        assertEquals(2, cards.size)
+        assertTrue(cards.any {
+            it.isMovie && it.title == "فيلم رابط مباشر" &&
+                it.poster == "https://www.faselhd.cc/poster.jpg"
+        })
+        assertTrue(cards.any { !it.isMovie && it.title == "مسلسل رابط مباشر" })
+    }
+
+    @Test
+    fun searchParserRejectsCloudflareChallengeAndDuplicateAnchors() {
+        val html = """
+            <div class="postDiv">
+                <a href="/movies/one"><h3>نتيجة واحدة</h3></a>
+                <a href="/movies/one" class="more">شاهد</a>
+            </div>
+        """.trimIndent()
+
+        assertEquals(1, FaselHDParser.parseSearchCards(html, "https://www.faselhd.cc").size)
+        assertTrue(
+            FaselHDParser.parseSearchCards(
+                "<html><title>Just a moment</title><body>Checking your browser</body></html>",
+                "https://www.faselhd.cc"
+            ).isEmpty()
+        )
+    }
+
 }
