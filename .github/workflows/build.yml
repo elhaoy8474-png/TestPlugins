@@ -1,7 +1,7 @@
 name: Build
 
 concurrency:
-  group: cloudstream-publish-${{ github.repository }}
+  group: cloudstream-build-${{ github.repository }}
   cancel-in-progress: false
 
 on:
