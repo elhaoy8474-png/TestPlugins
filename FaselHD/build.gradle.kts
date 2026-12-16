@@ -1,9 +1,9 @@
-version = 16
+version = 17
 
 cloudstream {
     language = "ar"
     authors = listOf("elhaoy8474-png")
-    description = "FaselHD v15 - resilient search parsing and redirect-aware WordPress live search, shared Cloudflare session and multi-server WebView playback"
+    description = "FaselHD v17 - persistent Cloudflare-aware WebView session, bounded HTTP fallback, resilient WordPress live search and clean Arabic titles"
     status = 3
     tvTypes = listOf("Movie", "TvSeries", "Anime", "AsianDrama")
     iconUrl = "https://static.faselhdcdn.com/wp-content/uploads/2022/06/logo-1.png"
