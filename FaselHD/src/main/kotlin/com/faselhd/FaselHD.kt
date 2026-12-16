@@ -15,7 +15,7 @@ class FaselHD : MainAPI() {
     override val hasMainPage = true
     override val usesWebView = true
     override val hasQuickSearch = true
-    override val hasDownloadSupport = false
+    override val hasDownloadSupport = true
     override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries, TvType.Anime, TvType.AsianDrama)
 
     private val cloudflareKiller by lazy { CloudflareKiller() }
