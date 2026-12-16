@@ -107,10 +107,10 @@
     },
     {
         "iconUrl": "https://static.faselhdcdn.com/wp-content/uploads/2022/06/logo-1.png",
-        "fileHash": "sha256-635aa5f87139d2bdb39f90087b7e3bfcca4e3d2658ae4881e745ce897b9f006a",
+        "fileHash": "sha256-d10a1047f8d6fb3fa5e3a3c3d2149c068699262cc0db8bab9d927a2fadfaefa0",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/elhaoy8474-png/TestPlugins",
-        "fileSize": 52659,
+        "fileSize": 63847,
         "status": 3,
         "language": "ar",
         "authors": [
@@ -119,9 +119,10 @@
         "tvTypes": [
             "Movie",
             "TvSeries",
-            "Anime"
+            "Anime",
+            "AsianDrama"
         ],
-        "version": 15,
+        "version": 16,
         "internalName": "FaselHD",
         "description": "FaselHD v15 - resilient search parsing and redirect-aware WordPress live search, shared Cloudflare session and multi-server WebView playback",
         "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FaselHD.cs3",
