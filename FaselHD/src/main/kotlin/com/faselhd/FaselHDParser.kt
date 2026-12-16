@@ -171,9 +171,9 @@ internal object FaselHDParser {
             } else {
                 candidate.selectFirst("a[href]") ?: return@forEach
             }
-            val wrapper = if (candidate.tagName().equals("a", true)) {
-                candidate.parent() ?: candidate
-            } else candidate
+            // For a bare anchor the anchor itself is the result card;
+            // using its parent can accidentally borrow a neighboring title/poster.
+            val wrapper = candidate
             val rawHref = anchor.attr("href").trim()
             if (rawHref.isBlank() || rawHref.startsWith("#") ||
                 rawHref.startsWith("javascript:", true)) return@forEach
