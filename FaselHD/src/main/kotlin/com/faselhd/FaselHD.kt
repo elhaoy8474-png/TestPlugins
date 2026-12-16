@@ -17,6 +17,10 @@ class FaselHD : MainAPI() {
     override val hasQuickSearch = true
     override val hasDownloadSupport = true
     override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries, TvType.Anime, TvType.AsianDrama)
+    override val getMainPageTimeoutMs: Long? = 150_000L
+    override val searchTimeoutMs: Long? = 90_000L
+    override val loadTimeoutMs: Long? = 70_000L
+    override val loadLinksTimeoutMs: Long? = 120_000L
 
     private val cloudflareKiller by lazy { CloudflareKiller() }
 
