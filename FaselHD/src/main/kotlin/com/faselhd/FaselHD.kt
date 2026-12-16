@@ -123,6 +123,9 @@ class FaselHD : MainAPI() {
     private fun parseCards(html: String, pageUrl: String = mainUrl): List<SearchResponse> =
         FaselHDParser.parseCards(html, pageUrl).map(::cardResponse)
 
+    private fun parseSearchCards(html: String, pageUrl: String): List<SearchResponse> =
+        FaselHDParser.parseSearchCards(html, pageUrl).map(::cardResponse)
+
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
         val base = request.data.trimEnd('/')
         val url = if (page <= 1) request.data else "$base/page/$page"
@@ -179,7 +182,7 @@ class FaselHD : MainAPI() {
         val pageResults = searchResponse?.takeIf { it.code in 200..299 }
             ?.text
             ?.takeIf { !FaselHDParser.isChallengePage(it) }
-            ?.let { parseCards(it, finalSearchUrl) }
+            ?.let { parseSearchCards(it, finalSearchUrl) }
             .orEmpty()
         if (pageResults.isNotEmpty()) return pageResults
 
@@ -199,7 +202,12 @@ class FaselHD : MainAPI() {
             val ajaxResponse = app.post(
                 ajaxUrl,
                 headers = ajaxHeaders,
-                data = mapOf("action" to "dtc_live", "trsearch" to query)
+                data = mapOf(
+                    "action" to "dtc_live",
+                    "trsearch" to query
+                ),
+                allowRedirects = true,
+                interceptor = cloudflareKiller
             )
             val ajaxHtml = ajaxResponse.text
             if (ajaxResponse.code !in 200..299 || FaselHDParser.isChallengePage(ajaxHtml)) {
@@ -208,7 +216,7 @@ class FaselHD : MainAPI() {
                         ajaxResponse.code + ")."
                 )
             }
-            parseCards(ajaxHtml, finalSearchUrl)
+            parseSearchCards(ajaxHtml, finalSearchUrl)
         } catch (error: Exception) {
             error.printStackTrace()
             emptyList()
