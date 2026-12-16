@@ -223,9 +223,9 @@
             "Anime",
             "AsianDrama"
         ],
-        "version": 16,
+        "version": 17,
         "internalName": "FaselHD",
-        "description": "FaselHD v16 - browser-backed Cloudflare session, WordPress live search, Asian drama classification and multi-server playback",
+        "description": "FaselHD v17 - persistent Cloudflare-aware WebView session, bounded HTTP fallback, resilient WordPress live search and clean Arabic titles",
         "url": "https://raw.githubusercontent.com/elhaoy8474-png/TestPlugins/builds/FaselHD.cs3",
         "name": "FaselHD"
     }
