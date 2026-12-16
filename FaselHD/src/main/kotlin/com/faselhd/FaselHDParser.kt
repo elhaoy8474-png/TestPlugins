@@ -54,13 +54,19 @@ internal object FaselHDParser {
         return markers.any { lower.contains(it) }
     }
 
+    private fun cleanText(value: String?): String =
+        value.orEmpty()
+            .replace(Regex("[\\u200B-\\u200F\\u202A-\\u202E\\u2066-\\u2069\\uFEFF]"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
     private fun Element.cardTitle(): String {
-        val imageTitle = selectFirst("img")?.attr("alt").orEmpty().trim()
+        val imageTitle = cleanText(selectFirst("img")?.attr("alt"))
         val title = imageTitle
-            .ifBlank { attr("title").trim() }
-            .ifBlank { selectFirst(".title, .h1, .h2, .h3, .h4, .h5")?.text()?.trim().orEmpty() }
-            .ifBlank { text().trim() }
-        return title.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+             .ifBlank { cleanText(attr("title")) }
+             .ifBlank { cleanText(selectFirst(".title, .h1, .h2, .h3, .h4, .h5")?.text()) }
+             .ifBlank { cleanText(text()) }
+        return cleanText(title.lineSequence().firstOrNull { it.isNotBlank() })
     }
 
     private fun Element.cardPoster(baseUrl: String): String? {
@@ -193,10 +199,10 @@ internal object FaselHDParser {
                 path.startsWith("/page/") || path.startsWith("/wp-")) return@forEach
 
             val title = wrapper.selectFirst(".h1, .h4, .h5, .title, h1, h2, h3, h4, h5")
-                ?.text()?.trim().orEmpty()
-                .ifBlank { anchor.attr("title").trim() }
-                .ifBlank { anchor.selectFirst("img")?.attr("alt")?.trim().orEmpty() }
-                .ifBlank { anchor.text().trim() }
+                ?.text()?.let(::cleanText).orEmpty()
+                .ifBlank { cleanText(anchor.attr("title")) }
+                .ifBlank { cleanText(anchor.selectFirst("img")?.attr("alt")) }
+                .ifBlank { cleanText(anchor.text()) }
             if (title.isBlank() || title.length > 220) return@forEach
 
             val knownKind = classify(path)
