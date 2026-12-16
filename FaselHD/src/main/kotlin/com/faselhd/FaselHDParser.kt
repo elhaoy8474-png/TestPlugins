@@ -10,7 +10,8 @@ internal object FaselHDParser {
         val url: String,
         val poster: String?,
         val isMovie: Boolean,
-        val isAnime: Boolean
+        val isAnime: Boolean,
+        val isAsianDrama: Boolean = false
     )
 
     internal data class EpisodeItem(
@@ -138,7 +139,9 @@ internal object FaselHDParser {
             if (title.isBlank() || title.length > 220) return@forEach
 
             val poster = candidate.cardPoster(baseUrl) ?: anchor.cardPoster(baseUrl)
-            cards.putIfAbsent(url, Card(title, url, poster, kind.first, kind.second))
+            val asianDrama = !kind.first && !kind.second &&
+                (path.startsWith("/asian") || path.startsWith("/recent_asian"))
+            cards.putIfAbsent(url, Card(title, url, poster, kind.first, kind.second, asianDrama))
         }
         return cards.values.toList()
     }
@@ -204,7 +207,9 @@ internal object FaselHDParser {
                 ?: (path.contains("anime") || lowerTitle.contains("أنمي") ||
                     lowerTitle.contains("انمي"))
             val poster = wrapper.cardPoster(baseUrl) ?: anchor.cardPoster(baseUrl)
-            cards.putIfAbsent(url, Card(title, url, poster, isMovie, isAnime))
+            val isAsianDrama = !isMovie && !isAnime &&
+                (path.startsWith("/asian") || path.startsWith("/recent_asian"))
+            cards.putIfAbsent(url, Card(title, url, poster, isMovie, isAnime, isAsianDrama))
         }
 
         return cards.values.toList()
