@@ -54,33 +54,39 @@ class FaselHD : MainAPI() {
     ): String {
         val host = runCatching { URI(url).host.orEmpty() }.getOrDefault("unknown")
         val headers = requestHeaders(url, extraHeaders)
-        // Reuse CloudStream's host-scoped Cloudflare session rather than opening
-        // a separate verification dialog for every catalog/detail/player request.
         val response = try {
             app.get(url, headers = headers, allowRedirects = true, interceptor = cloudflareKiller)
         } catch (error: Exception) {
             if (!allowUserVerification) throw error
-            throw IllegalStateException("FaselHD request failed for $host: ${error.message}", error)
+            null
         }
 
-        val html = response.text
-        val challenge = FaselHDParser.isChallengePage(html) ||
-            response.code == 403 || response.code == 503
+        val html = response?.text.orEmpty()
+        val challenge = response == null || response.code == 403 || response.code == 503 ||
+            FaselHDParser.isChallengePage(html)
+        if (challenge && allowUserVerification) {
+            val context = FaselHDPlugin.appContext
+            val browserHtml = context?.let {
+                SiteWeb.load(
+                    it, url, extraHeaders["Referer"] ?: "$mainUrl/",
+                    50_000L
+                )
+            }
+            if (!browserHtml.isNullOrBlank()) {
+                println("FaselHD browser fallback: host=$host, bytes=${browserHtml.length}")
+                return browserHtml
+            }
+            val status = response?.code?.toString() ?: "network-error"
+            throw IllegalStateException("FaselHD browser session could not read $host (HTTP $status).")
+        }
+        if (response == null) throw IllegalStateException("FaselHD request failed for $host")
         println(
-            "FaselHD request: status=" + response.code +
-                ", host=" + host +
-                ", bytes=" + html.length +
-                ", cloudflareChallenge=" + challenge
+            "FaselHD request: status=${response.code}, host=$host, bytes=${html.length}, cloudflareChallenge=$challenge"
         )
-
-        if (challenge) {
-            if (!allowUserVerification) throw IllegalStateException("FaselHD returned a protected response for a media request.")
-            throw IllegalStateException("FaselHD security challenge remains after Cloudflare session handling.")
-        }
         if (response.code !in 200..299) {
-            throw IllegalStateException("FaselHD returned HTTP " + response.code + " from " + host)
+            throw IllegalStateException("FaselHD returned HTTP ${response.code} from $host")
         }
-        if (html.isBlank()) throw IllegalStateException("FaselHD returned an empty response from " + host)
+        if (html.isBlank()) throw IllegalStateException("FaselHD returned an empty response from $host")
         return html
     }
 
@@ -90,7 +96,7 @@ class FaselHD : MainAPI() {
     // The "recent" feeds are episode pages, not series listings, so they
     // intentionally stay out of the home catalog.
     override val mainPage = mainPageOf(
-        "$mainUrl/main" to "أحدث المحتوى",
+        "$mainUrl/most_recent" to "أحدث المحتوى",
         "$mainUrl/movies" to "أفلام أجنبية",
         "$mainUrl/dubbed-movies" to "أفلام مدبلجة",
         "$mainUrl/hindi" to "أفلام هندية",
@@ -216,10 +222,21 @@ class FaselHD : MainAPI() {
                         ajaxResponse.code + ")."
                 )
             }
-            parseSearchCards(ajaxHtml, finalSearchUrl)
+            parseSearchCards(ajaxHtml, finalSearchUrl).takeIf { it.isNotEmpty() }?.let { return it }
+            emptyList()
         } catch (error: Exception) {
             error.printStackTrace()
             emptyList()
+        }.ifEmpty {
+            // The reference implementation confirms that dtc_live may need a real
+            // browser session. Retry the same public AJAX action inside the shared WebView.
+            val context = FaselHDPlugin.appContext
+            val body = "action=dtc_live&trsearch=" + URLEncoder.encode(query, "UTF-8")
+            val browserHtml = context?.let {
+                SiteWeb.load(it, "$base/wp-admin/admin-ajax.php", finalSearchUrl, 50_000L, body)
+            }
+            if (browserHtml.isNullOrBlank()) emptyList()
+            else parseSearchCards(browserHtml, finalSearchUrl)
         }
     }
 
