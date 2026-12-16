@@ -8,10 +8,12 @@ import org.junit.Test
 class FaselHDParserTest {
     @Test
     fun searchParserCleansInvisibleUnicodeMarksFromArabicTitles() {
+        val rightToLeftMark = '\u200F'
+        val zeroWidthSpace = '\u200B'
         val html = """
             <div class="postDiv">
                 <a href="/movies/clean-title">
-                    <img alt="فيلم\u200F  اختبار\u200B 2026" src="/poster.jpg">
+                    <img alt="فيلم${rightToLeftMark}  اختبار${zeroWidthSpace} 2026" src="/poster.jpg">
                 </a>
             </div>
         """.trimIndent()
