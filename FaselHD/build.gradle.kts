@@ -11,5 +11,6 @@ cloudstream {
 
 dependencies {
     implementation("org.jspecify:jspecify:1.0.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.1")
     testImplementation("junit:junit:4.13.2")
 }
