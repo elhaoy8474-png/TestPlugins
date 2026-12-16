@@ -15,6 +15,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import org.json.JSONObject
 import org.json.JSONTokener
 import kotlin.coroutines.resume
@@ -33,15 +35,16 @@ internal object SiteWeb {
     @Volatile private var homeLoaded = false
 
     private class JavascriptReply {
-        @Volatile var waiting: CompletableDeferred<String>? = null
+        val pending = ConcurrentHashMap<String, CompletableDeferred<String>>()
 
         @JavascriptInterface
-        fun finish(value: String?) {
-            waiting?.complete(value.orEmpty())
+        fun finish(requestId: String, value: String?) {
+            pending.remove(requestId)?.complete(value.orEmpty())
         }
     }
 
     private val reply = JavascriptReply()
+    private val requestIds = AtomicLong()
     @Volatile var userAgent: String = ""
 
     suspend fun load(
@@ -85,7 +88,8 @@ internal object SiteWeb {
         timeoutMs: Long
     ): String? {
         val result = CompletableDeferred<String>()
-        reply.waiting = result
+        val requestId = requestIds.incrementAndGet().toString()
+        reply.pending[requestId] = result
         val js = buildString {
             append("(function(){try{")
             append("var r=new XMLHttpRequest();")
@@ -97,20 +101,26 @@ internal object SiteWeb {
                 append("r.setRequestHeader('Content-Type','application/x-www-form-urlencoded; charset=UTF-8');")
             }
             append("r.onload=function(){")
-            append("window.FaselReply.finish((r.status>=200&&r.status<400)?r.responseText:'');")
+            append("window.FaselReply.finish(").append(JSONObject.quote(requestId))
+                .append(",(r.status>=200&&r.status<400)?r.responseText:'');")
             append("};")
-            append("r.onerror=function(){window.FaselReply.finish('');};")
+            append("r.onerror=function(){window.FaselReply.finish(")
+                .append(JSONObject.quote(requestId)).append(",'');};")
             append("r.send(").append(body?.let(JSONObject::quote) ?: "null").append(");")
-            append("}catch(e){window.FaselReply.finish('');}})();")
+            append("}catch(e){window.FaselReply.finish(")
+                .append(JSONObject.quote(requestId)).append(",'');}})();")
         }
         try {
             view.evaluateJavascript(js, null)
         } catch (_: Exception) {
+            reply.pending.remove(requestId)
             return null
         }
-        return withTimeoutOrNull(timeoutMs) { result.await() }
-            ?.takeIf { it.isNotBlank() }
-            .also { reply.waiting = null }
+        return try {
+            withTimeoutOrNull(timeoutMs) { result.await() }?.takeIf { it.isNotBlank() }
+        } finally {
+            reply.pending.remove(requestId)
+        }
     }
 
     private suspend fun openPage(
