@@ -160,8 +160,20 @@ internal object FaselHDParser {
                 ".result, .search-item, .search-result, article"
         )
 
-        wrappers.forEach { wrapper ->
-            val anchor = wrapper.selectFirst("a[href]") ?: return@forEach
+        // Some AJAX themes return a bare list of anchors without a card
+        // wrapper. Include those anchors as candidates as well; the URL map
+        // below safely deduplicates them against their parent wrappers.
+        val candidates = (wrappers + document.select("a[href]")).distinct()
+
+        candidates.forEach { candidate ->
+            val anchor = if (candidate.tagName().equals("a", true)) {
+                candidate
+            } else {
+                candidate.selectFirst("a[href]") ?: return@forEach
+            }
+            val wrapper = if (candidate.tagName().equals("a", true)) {
+                candidate.parent() ?: candidate
+            } else candidate
             val rawHref = anchor.attr("href").trim()
             if (rawHref.isBlank() || rawHref.startsWith("#") ||
                 rawHref.startsWith("javascript:", true)) return@forEach
